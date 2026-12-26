@@ -138,3 +138,6 @@ temp/
 **/frontend/.bindings*
 # Android APKs (build output)
 *.apk
+
+# Sentinel audit reports (sensitive vulnerability info)
+/report/

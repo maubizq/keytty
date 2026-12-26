@@ -27,6 +27,9 @@ type Connection struct {
 
 	PrivateKeyPath *string `json:"privateKeyPath,omitempty"`
 
+	// KeyID references an encrypted key stored inside the local SSH Key Vault.
+	KeyID *string `json:"keyId,omitempty"`
+
 	// Passphrase decrypts PrivateKeyPath when the key itself is encrypted.
 	// Stored and synced with the same encryption treatment as Password.
 	Passphrase *string `json:"passphrase,omitempty"`
@@ -36,6 +39,9 @@ type Connection struct {
 	// JumpHostID: if set, the connection is established by tunneling through
 	// the referenced connection (bastion / jump host pattern).
 	JumpHostID *string `json:"jumpHostId,omitempty"`
+
+	// DetectedOS caches the remote OS or Linux distro identifier detected on connect.
+	DetectedOS string `json:"detectedOs,omitempty"`
 
 	// PasswordPending is true when the password was synced from another device
 	// and is awaiting decryption (vault not yet unlocked with the correct password).

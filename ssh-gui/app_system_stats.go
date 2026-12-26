@@ -7,9 +7,27 @@ import (
 	"strings"
 	"time"
 
+	"ssh-gui/backend/models"
 	"ssh-gui/backend/osinfo"
 	"ssh-gui/backend/systeminfo"
 )
+
+func (a *App) GetListeningPorts(sessionID string) ([]models.PortInfo, error) {
+	session, ok := a.sessionManager.Get(sessionID)
+	if !ok {
+		return nil, fmt.Errorf("session not found")
+	}
+	return systeminfo.GetListeningPorts(session.Client)
+}
+
+func (a *App) SetSudoPassword(sessionID string, password string) error {
+	session, ok := a.sessionManager.Get(sessionID)
+	if !ok {
+		return fmt.Errorf("session not found")
+	}
+	session.SudoPassword = password
+	return nil
+}
 
 type SystemStats struct {
 	CPUCores            []systeminfo.CPUCore   `json:"cpuCores"`

@@ -61,6 +61,28 @@ func (d *Database) Migrate() error {
 		`,
 
 		`
+		CREATE TABLE IF NOT EXISTS ssh_keys (
+			id TEXT PRIMARY KEY,
+			name TEXT NOT NULL,
+			algorithm TEXT NOT NULL,
+			fingerprint TEXT NOT NULL,
+			public_key TEXT NOT NULL,
+			private_key TEXT NOT NULL,
+			source_format TEXT NOT NULL DEFAULT 'openssh',
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+		);
+		`,
+
+		`
+		CREATE TABLE IF NOT EXISTS snippets (
+			id TEXT PRIMARY KEY,
+			name TEXT NOT NULL,
+			command TEXT NOT NULL,
+			category TEXT NOT NULL DEFAULT ''
+		);
+		`,
+
+		`
 		CREATE TABLE IF NOT EXISTS account (
 			id INTEGER PRIMARY KEY CHECK (id = 1),
 			server_url TEXT,
@@ -94,6 +116,8 @@ func (d *Database) Migrate() error {
 		`ALTER TABLE connections ADD COLUMN passphrase TEXT`,
 		`ALTER TABLE connections ADD COLUMN source_share_id TEXT`,
 		`ALTER TABLE connections ADD COLUMN share_revoked INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE connections ADD COLUMN key_id TEXT REFERENCES ssh_keys(id) ON DELETE SET NULL`,
+		`ALTER TABLE connections ADD COLUMN detected_os TEXT NOT NULL DEFAULT ''`,
 	}
 	for _, alt := range alterations {
 		if _, err := d.DB.Exec(alt); err != nil {

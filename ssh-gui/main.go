@@ -53,8 +53,8 @@ func main() {
 	app := NewApp()
 
 	a := application.New(application.Options{
-		Name:        "Condui",
-		Description: "Condui",
+		Name:        "keytty",
+		Description: "keytty — SSH Workspace & Agent",
 		Services: []application.Service{
 			application.NewService(app),
 		},
@@ -80,12 +80,13 @@ func main() {
 	app.appVersion = currentVersion
 
 	win := a.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:            "Condui",
+		Title:            "keytty",
 		Width:            1400,
 		Height:           900,
 		MinWidth:         1000,
 		MinHeight:        700,
-		BackgroundColour: application.NewRGB(17, 24, 39),
+		Frameless:        true,
+		BackgroundColour: application.NewRGB(9, 11, 13),
 		StartState:       application.WindowStateMaximised,
 		Mac: application.MacWindow{
 			TitleBar: application.MacTitleBar{

@@ -1,5 +1,5 @@
 {
-  "name": "Condui",
+  "name": "keytty",
   "frontend": {
     "dir": "frontend",
     "install": "npm install",
@@ -7,7 +7,7 @@
     "dev": "npm run dev",
     "devServerUrl": "auto"
   },
-  "outputfilename": "Condui",
+  "outputfilename": "keytty",
   "author": {
     "name": "Mirko Gueregat, Israel Díaz",
     "email": "mgueregath@gmail.com"

@@ -1,16 +1,49 @@
-.condui-logo-dark {
-  display: none;
+.keytty-brand {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-primary);
+  user-select: none;
 }
 
-:root[data-theme="dark"] .condui-logo-light {
-  display: none;
+.keytty-brand.horizontal {
+  flex-direction: row;
+  gap: 8px;
 }
 
-:root[data-theme="dark"] .condui-logo-dark {
-  display: inline-block;
+.keytty-brand-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 6px 16px rgba(var(--accent-rgb), 0.16));
 }
 
-.topbar-logo-image {
-  height: 24px;
-  width: auto;
+.keytty-brand-word {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.keytty-brand-word span {
+  color: var(--accent);
+}
+
+.topbar-logo-image .keytty-brand-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  filter: none;
+}
+
+.topbar-logo-image .keytty-brand-word {
+  font-size: 14.5px;
+}
+
+.vault-brand .keytty-brand-word {
+  font-size: 20px;
 }

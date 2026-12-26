@@ -31,16 +31,18 @@ Unicode true
 ## !define REQUEST_EXECUTION_LEVEL "admin"            # Default "admin"  see also https://nsis.sourceforge.io/Docs/Chapter4.html
 ## !define WAILS_INSTALL_SCOPE     "user"             # Default "machine" - set to "user" for per-user install ($LOCALAPPDATA) without UAC prompt
 ####
-!define INFO_PROJECTNAME    "Condui"
-!define INFO_COMPANYNAME    "Codeffeine"
-!define INFO_PRODUCTNAME    "Condui"
-!define INFO_COPYRIGHT      "© 2026, Codeffeine"
+!define INFO_PROJECTNAME    "keytty"
+!define INFO_COMPANYNAME    "keytty"
+!define INFO_PRODUCTNAME    "keytty"
+!define INFO_COPYRIGHT      "© 2026 keytty"
 ## Per-user install (no UAC prompt) so the running app can self-replace its
 ## own executable when the in-app updater applies an update. A machine-wide
 ## install under Program Files requires admin rights that the app does not
 ## run with, so the updater's helper process fails to swap the binary and
 ## silently leaves the old version in place after "Restart & Apply".
-!define WAILS_INSTALL_SCOPE "user"
+!ifndef WAILS_INSTALL_SCOPE
+    !define WAILS_INSTALL_SCOPE "machine"
+!endif
 ####
 ## Include the wails tools
 ####
@@ -84,11 +86,15 @@ ManifestDPIAware true
 #!finalize 'signtool --file "%1"'
 
 Name "${INFO_PRODUCTNAME}"
-OutFile "..\..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer.exe" # Name of the installer's file.
+!ifdef ARG_OUTFILE
+    OutFile "${ARG_OUTFILE}"
+!else
+    OutFile "..\..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer.exe"
+!endif
 !if "${WAILS_INSTALL_SCOPE}" == "user"
     InstallDir "$LOCALAPPDATA\Programs\${INFO_PRODUCTNAME}"
 !else
-    InstallDir "$PROGRAMFILES64\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}"
+    InstallDir "$PROGRAMFILES64\${INFO_PRODUCTNAME}"
 !endif
 ShowInstDetails show # This will always show the installation details.
 

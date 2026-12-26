@@ -15,9 +15,7 @@ import (
 var raw []byte
 
 type Config struct {
-	ServerURL        string `yaml:"server_url"`
-	DbManagerEnabled bool   `yaml:"db_manager_enabled"`
-	UpdateRepo       string `yaml:"update_repo"`
+	UpdateRepo string `yaml:"update_repo"`
 }
 
 // Values is the parsed build.config.yaml, fixed at compile time.
@@ -31,6 +29,6 @@ func init() {
 	// requiring a new key just to start the application.
 	Values.UpdateRepo = strings.TrimSpace(Values.UpdateRepo)
 	if Values.UpdateRepo == "" {
-		Values.UpdateRepo = "mgueregath/condui"
+		Values.UpdateRepo = "maubizq/keytty"
 	}
 }

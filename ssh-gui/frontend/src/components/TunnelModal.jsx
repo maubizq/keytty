@@ -1,5 +1,4 @@
-import { FaEdit } from "react-icons/fa";
-import { IoIosAdd } from "react-icons/io";
+import { Pencil, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Modal from "./common/Modal";
 import "./TunnelModal.css";
@@ -30,8 +29,8 @@ export default function TunnelModal({
           }}
         >
           {editingTunnelId
-            ? <><FaEdit /> {t("panel.editTunnel")}</>
-            : <><IoIosAdd /> {t("panel.configureTunnel")}</>}
+            ? <><Pencil size={14} /> {t("panel.editTunnel")}</>
+            : <><Plus size={14} /> {t("panel.configureTunnel")}</>}
         </h3>
 
         <form
@@ -152,7 +151,7 @@ export default function TunnelModal({
               type="submit"
               style={{
                 background: "var(--accent)",
-                color: "#fff",
+                color: "var(--accent-ink)",
                 border: "none",
                 borderRadius: "4px",
                 padding: "6px 16px",

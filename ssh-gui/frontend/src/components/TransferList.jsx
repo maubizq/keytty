@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CancelTransfer } from "../../bindings/ssh-gui/app";
 import { useTranslation } from "react-i18next";
-import { LuDownload, LuUpload, LuX, LuLoader } from "react-icons/lu";
+import { Download, Upload, X, Loader2 } from "lucide-react";
 import "./TransferList.css";
 import "./PanelList.css";
 
@@ -50,7 +50,7 @@ export default function TransferList({ transfers }) {
                 return (
                   <tr key={transfer.id}>
                     <td className="transfer-direction" title={t("panel.transfer" + (transfer.direction === "upload" ? "Upload" : "Download"))}>
-                      {transfer.direction === "upload" ? <LuUpload aria-hidden="true" /> : <LuDownload aria-hidden="true" />}
+                      {transfer.direction === "upload" ? <Upload size={13} aria-hidden="true" /> : <Download size={13} aria-hidden="true" />}
                       <span className="transfer-sr-only">{t("panel.transfer" + (transfer.direction === "upload" ? "Upload" : "Download"))}</span>
                     </td>
                     <td className="transfer-date">{transfer.startedAt ? new Date(transfer.startedAt).toLocaleString(i18n.language) : "-"}</td>
@@ -91,7 +91,7 @@ export default function TransferList({ transfers }) {
                           disabled={Boolean(cancelling[transfer.id])}
                           onClick={() => cancel(transfer.id)}
                         >
-                          {cancelling[transfer.id] ? <LuLoader aria-hidden="true" /> : <LuX aria-hidden="true" />}
+                          {cancelling[transfer.id] ? <Loader2 size={13} aria-hidden="true" /> : <X size={13} aria-hidden="true" />}
                         </button>
                       )}
                     </td>

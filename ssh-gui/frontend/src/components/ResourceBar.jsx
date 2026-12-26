@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { GetSystemStats } from "../../bindings/ssh-gui/app";
 import { useTranslation } from "react-i18next";
-import { FaArrowDown, FaArrowUp } from "react-icons/fa";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import ResourceTooltip from "./ResourceTooltip";
 import { CPUDetails, MemoryDetails, DiskDetails } from "./ResourceDetails";
 import { fmtGB, fmtBps, fmtUptime } from "./resourceFormat";
@@ -39,18 +39,48 @@ export default function ResourceBar({ sessionId, disconnected }) {
     if (!sessionId || disconnected) return;
     let active = true;
     let timer;
+    let inFlight = false;
+
+    const scheduleNext = () => {
+      clearTimeout(timer);
+      if (active && !document.hidden) {
+        timer = setTimeout(fetchStats, 10000);
+      }
+    };
+
     const fetchStats = async () => {
+      if (!active || document.hidden || inFlight) return;
+      clearTimeout(timer);
+      inFlight = true;
       try {
         const result = await GetSystemStats(sessionId);
         if (active) setStats(result);
       } catch {
         // Keep the last valid sample while the remote session recovers.
       } finally {
-        if (active) timer = setTimeout(fetchStats, 5000);
+        inFlight = false;
+        scheduleNext();
       }
     };
-    fetchStats();
-    return () => { active = false; clearTimeout(timer); };
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        clearTimeout(timer);
+      } else {
+        fetchStats();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    if (!document.hidden) {
+      fetchStats();
+    }
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [sessionId, disconnected]);
 
   // Siempre renderizar la barra cuando hay sesión activa (aunque no haya stats aún)
@@ -100,8 +130,8 @@ export default function ResourceBar({ sessionId, disconnected }) {
           <div className="res-sep" />
           <div className="res-item">
             <span className="res-label">NET</span>
-            <span className="res-io-rx"><FaArrowDown /> {fmtBps(stats.netRxBps)}</span>
-            <span className="res-io-tx"><FaArrowUp /> {fmtBps(stats.netTxBps)}</span>
+            <span className="res-io-rx"><ArrowDown size={11} /> {fmtBps(stats.netRxBps)}</span>
+            <span className="res-io-tx"><ArrowUp size={11} /> {fmtBps(stats.netTxBps)}</span>
           </div>
           <div className="res-sep" />
           <div className="res-item">

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import KeyttySelect from "../common/KeyttySelect";
 import ResponseMessage from "../common/ResponseMessage";
 import useResponseAction from "../../hooks/useResponseAction";
 
@@ -19,17 +20,19 @@ export default function AssignFolderModal({ connection, folders, onSave, onBusyC
       <div className="modal-body">
         <div className="form-group">
           <label className="form-label">{t("connection.folder")}</label>
-          <select
-            className="modern-input"
+          <KeyttySelect
             disabled={action.busy}
             value={folderId}
-            onChange={e => { setFolderId(e.target.value); action.setResponse(null); }}
+            onChange={(val) => {
+              setFolderId(val);
+              action.setResponse(null);
+            }}
           >
             <option value="">{t("connection.noFolder")}</option>
             {folders.map(f => (
               <option key={f.id} value={f.id}>{f.name}</option>
             ))}
-          </select>
+          </KeyttySelect>
         </div>
         <ResponseMessage {...action.response} />
       </div>

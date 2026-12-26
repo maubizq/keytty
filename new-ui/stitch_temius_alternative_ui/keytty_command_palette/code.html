@@ -1,0 +1,381 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>keytty — Command Palette</title>
+  <link rel="icon" type="image/png" href="../../uploads/favicon-ed0032.png">
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'warning': '#B45309',
+        'light-primary': '#005C55',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F766E',
+        'light-on-primary-container': '#A3FAEF',
+        'light-secondary': '#466460',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#C5E6E1',
+        'light-on-secondary-container': '#4A6864',
+        'light-tertiary': '#7F4025',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#9C573A',
+        'light-on-tertiary-container': '#FFE5DB',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7FAF8',
+        'light-on-background': '#181C1C',
+        'light-surface': '#F7FAF8',
+        'light-surface-dim': '#D7DBD9',
+        'light-surface-bright': '#F7FAF8',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F4F3',
+        'light-surface-container': '#EBEFED',
+        'light-surface-container-high': '#E5E9E7',
+        'light-surface-container-highest': '#E0E3E1',
+        'light-on-surface': '#181C1C',
+        'light-surface-variant': '#D9E5E2',
+        'light-on-surface-variant': '#3E4947',
+        'light-outline': '#6E7977',
+        'light-outline-variant': '#BDC9C6',
+        'light-inverse-surface': '#2D3130',
+        'light-inverse-on-surface': '#EEF1F0',
+        'light-inverse-primary': '#80D5CB',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#80D5CB',
+        'dark-on-primary': '#003733',
+        'dark-primary-container': '#0F766E',
+        'dark-on-primary-container': '#A3FAEF',
+        'dark-secondary': '#ACCDC8',
+        'dark-on-secondary': '#173532',
+        'dark-secondary-container': '#304E4B',
+        'dark-on-secondary-container': '#9EBFBA',
+        'dark-tertiary': '#FFB598',
+        'dark-on-tertiary': '#552007',
+        'dark-tertiary-container': '#9C573A',
+        'dark-on-tertiary-container': '#FFE5DB',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#101414',
+        'dark-on-background': '#E0E3E1',
+        'dark-surface': '#101414',
+        'dark-surface-dim': '#101414',
+        'dark-surface-bright': '#363A39',
+        'dark-surface-container-lowest': '#0B0F0E',
+        'dark-surface-container-low': '#181C1C',
+        'dark-surface-container': '#1C2020',
+        'dark-surface-container-high': '#262B2A',
+        'dark-surface-container-highest': '#313635',
+        'dark-on-surface': '#E0E3E1',
+        'dark-surface-variant': '#3E4947',
+        'dark-on-surface-variant': '#BDC9C6',
+        'dark-outline': '#889391',
+        'dark-outline-variant': '#3E4947',
+        'dark-inverse-surface': '#E0E3E1',
+        'dark-inverse-on-surface': '#2D3130',
+        'dark-inverse-primary': '#006A63',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Fira Code"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '180ms',
+        'surface-exit': '120ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@500;600;700&amp;family=Radio+Canada+Big:wght@400;500;600&amp;family=Fira+Code:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+  <script>
+    try {
+      if (localStorage.getItem('keytty-theme') === 'dark') {
+        document.documentElement.classList.add('dark');
+      }
+    } catch (e) {}
+  </script>
+</head>
+<body class="bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Unified Top Window Tab Bar -->
+    <header class="bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg pt-gutter-sm flex items-center justify-between gap-gutter-lg shrink-0">
+      <div class="flex items-center gap-gutter-lg min-w-0">
+        <div class="flex items-center gap-gutter-sm pb-gutter-sm shrink-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBK_N49oRRf2GbdaGhYe9NIm4wNPdmnQ8dRKyzNhSqtD2mSiBpxxROSxwFcnDQIqNi1lD3uOSa7JmONVIl_hTEdzRD9O4C72xlHpydqmVmvXsDIXEBPBytSDbIh99kSH76flZuCUISPSP_wGhQzSkL1mGHJZudzuyxLY_U7EXpaNgklOFiHeHCaqnwOka5bZ-Ys0bKxFlZt6rZGD2TXk7Erd5SrH4tgownLppteDTf-BxV-E8m8a-nq" alt="keytty logo" class="w-7 h-7 rounded object-cover shrink-0">
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface leading-none">keytty</span>
+        </div>
+
+        <nav aria-label="Workspace Tabs" class="flex items-center gap-gutter-xs">
+          <a href="../hosts-quick-connect/HostsQuickConnect.html" class="flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-t text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">dns</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Hosts</span>
+          </a>
+
+          <a href="../sftp-file-transfer/SftpFileTransfer.html" class="flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-t text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">folder_open</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">SFTP</span>
+          </a>
+
+          <a href="../active-ssh-terminal/ActiveSshTerminal.html" class="flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-t text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" fill="#E95420"></circle>
+              <circle cx="12" cy="12" r="4.2" fill="none" stroke="#FFFFFF" stroke-width="1.8"></circle>
+              <circle cx="12" cy="5.5" r="1.4" fill="#FFFFFF"></circle>
+              <circle cx="6.4" cy="15.2" r="1.4" fill="#FFFFFF"></circle>
+              <circle cx="17.6" cy="15.2" r="1.4" fill="#FFFFFF"></circle>
+            </svg>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">prod-api-01</span>
+          </a>
+
+          <a href="../active-ssh-terminal/ActiveSshTerminal.html" class="flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-t text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" aria-hidden="true">
+              <rect x="2" y="2" width="20" height="20" rx="5" fill="#232F3E"></rect>
+              <path d="M6.5 14.5C9.5 16.8 14.5 16.8 17.5 14.5" fill="none" stroke="#FF9900" stroke-width="2" stroke-linecap="round"></path>
+              <path d="M16 13.5L18 14.5L17 16.5" fill="none" stroke="#FF9900" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">bastion-eu</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm pb-gutter-sm shrink-0">
+        <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Local Vault</span>
+        </span>
+                <button id="theme-mode-toggle" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">dark_mode</span>
+        </button>
+        <a href="../settings-theme-preferences/SettingsThemePreferences.html" aria-label="Settings" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">settings</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Centered Command Palette -->
+    <main class="flex-1 flex items-start justify-center pt-section px-gutter-lg pb-section">
+      <section aria-label="Command Palette" class="w-full max-w-2xl mt-gutter-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant rounded-xl shadow-lg overflow-hidden flex flex-col">
+
+        <!-- Search Input Row -->
+        <div class="flex items-center gap-gutter-md px-gutter-lg py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="material-symbols-outlined text-headline-md text-light-primary dark:text-dark-primary" aria-hidden="true">terminal</span>
+          <input id="palette-input" type="search" autofocus aria-label="Search hosts, snippets, tunnels, or commands" placeholder="Type a host, ssh user@host, snippet, or command..." class="w-full border-0 bg-transparent p-0 font-body text-body-lg text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:ring-0">
+          <kbd class="px-gutter-sm py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant font-mono text-mono-sm border border-light-outline-variant dark:border-dark-outline-variant shrink-0">⌘K</kbd>
+        </div>
+
+        <!-- Results List -->
+        <div id="palette-results" class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+          <!-- Group: Hosts -->
+          <div class="p-gutter-sm flex flex-col gap-gutter-xs">
+            <div class="px-gutter-md py-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Connect to Host</span>
+            </div>
+
+            <a href="../active-ssh-terminal/ActiveSshTerminal.html" class="palette-item flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-secondary-container/40 dark:bg-dark-secondary-container/40 hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change">
+              <div class="flex items-center gap-gutter-md min-w-0">
+                <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" fill="#E95420"></circle>
+                  <circle cx="12" cy="12" r="4.2" fill="none" stroke="#FFFFFF" stroke-width="1.8"></circle>
+                  <circle cx="12" cy="5.5" r="1.4" fill="#FFFFFF"></circle>
+                  <circle cx="6.4" cy="15.2" r="1.4" fill="#FFFFFF"></circle>
+                  <circle cx="17.6" cy="15.2" r="1.4" fill="#FFFFFF"></circle>
+                </svg>
+                <div class="min-w-0">
+                  <div data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">prod-api-01</div>
+                  <div data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">ubuntu@10.0.4.12:22 · Production</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-gutter-sm shrink-0">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary dark:text-dark-primary tabular-nums">11 ms</span>
+                <kbd class="px-gutter-xs py-0.5 rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">↵</kbd>
+              </div>
+            </a>
+
+            <a href="../active-ssh-terminal/ActiveSshTerminal.html" class="palette-item flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change">
+              <div class="flex items-center gap-gutter-md min-w-0">
+                <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0" aria-hidden="true">
+                  <rect x="2" y="2" width="20" height="20" rx="5" fill="#232F3E"></rect>
+                  <path d="M6.5 14.5C9.5 16.8 14.5 16.8 17.5 14.5" fill="none" stroke="#FF9900" stroke-width="2" stroke-linecap="round"></path>
+                  <path d="M16 13.5L18 14.5L17 16.5" fill="none" stroke="#FF9900" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+                <div class="min-w-0">
+                  <div data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">bastion-eu</div>
+                  <div data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">ec2-user@52.28.114.9:22 · Bastion</div>
+                </div>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary dark:text-dark-primary tabular-nums shrink-0">28 ms</span>
+            </a>
+
+            <a href="../sftp-file-transfer/SftpFileTransfer.html" class="palette-item flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change">
+              <div class="flex items-center gap-gutter-md min-w-0">
+                <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true">folder_open</span>
+                <div class="min-w-0">
+                  <div data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">Open SFTP on prod-api-01</div>
+                  <div data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">/var/www/api/releases</div>
+                </div>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">SFTP</span>
+            </a>
+          </div>
+
+          <!-- Group: Snippets & Tunnels -->
+          <div class="p-gutter-sm flex flex-col gap-gutter-xs">
+            <div class="px-gutter-md py-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Snippets &amp; Tunnels</span>
+            </div>
+
+            <a href="../snippets-library/SnippetsLibrary.html" class="palette-item flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change">
+              <div class="flex items-center gap-gutter-md min-w-0">
+                <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" aria-hidden="true">code</span>
+                <div class="min-w-0">
+                  <div data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate">Tail API Service Errors</div>
+                  <div data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">journalctl -u api-gateway -p err -n 100 -f</div>
+                </div>
+              </div>
+              <kbd class="px-gutter-xs py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">⌘1</kbd>
+            </a>
+
+            <a href="../port-forwarding/PortForwarding.html" class="palette-item flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change">
+              <div class="flex items-center gap-gutter-md min-w-0">
+                <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" aria-hidden="true">swap_horiz</span>
+                <div class="min-w-0">
+                  <div data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate">Toggle prod-postgres-rw tunnel</div>
+                  <div data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">127.0.0.1:5432 → 10.0.4.18:5432</div>
+                </div>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary dark:text-dark-primary shrink-0">Active</span>
+            </a>
+          </div>
+
+          <!-- Group: Workspace Actions -->
+          <div class="p-gutter-sm flex flex-col gap-gutter-xs">
+            <div class="px-gutter-md py-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Actions</span>
+            </div>
+
+            <a href="../new-host/NewHost.html" class="palette-item flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change">
+              <div class="flex items-center gap-gutter-md min-w-0">
+                <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" aria-hidden="true">add</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">New Host</span>
+              </div>
+              <kbd class="px-gutter-xs py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">⌘N</kbd>
+            </a>
+
+            <a href="../vault-lock/VaultLock.html" class="palette-item flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change">
+              <div class="flex items-center gap-gutter-md min-w-0">
+                <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" aria-hidden="true">lock</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Lock Local Vault</span>
+              </div>
+              <kbd class="px-gutter-xs py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">⌘L</kbd>
+            </a>
+          </div>
+        </div>
+
+        <!-- Keyboard Footer -->
+        <div class="px-gutter-lg py-gutter-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <div class="flex items-center gap-gutter-lg">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm">↑↓ Navigate</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm">↵ Connect</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm">Esc Close</span>
+          </div>
+          <a href="../hosts-quick-connect/HostsQuickConnect.html" class="text-light-primary dark:text-dark-primary hover:underline">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Back to Hosts</span>
+          </a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const input = document.getElementById('palette-input');
+    const items = document.querySelectorAll('.palette-item');
+    input.addEventListener('input', () => {
+      const q = (input.value || '').trim().toLowerCase();
+      items.forEach((item) => {
+        item.classList.toggle('hidden', q && !item.textContent.toLowerCase().includes(q));
+      });
+    });
+  </script>
+  <script>
+    (function () {
+      const btn = document.getElementById('theme-mode-toggle');
+      if (!btn) return;
+      const icon = btn.querySelector('span');
+      const syncIcon = () => {
+        const isDark = document.documentElement.classList.contains('dark');
+        if (icon) icon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      };
+      syncIcon();
+      btn.addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        try { localStorage.setItem('keytty-theme', isDark ? 'dark' : 'light'); } catch (e) {}
+        syncIcon();
+      });
+    })();
+  </script>
+
+
+</body></html>

@@ -30,7 +30,6 @@ func (a *App) AddTunnel(connectionID string, localPort int, remoteHost string, r
 	if err != nil {
 		return models.TunnelInfo{}, err
 	}
-	a.triggerBackgroundSync()
 	a.emitTunnelsChanged()
 	return tunnel, nil
 }
@@ -43,7 +42,6 @@ func (a *App) DeleteTunnel(tunnelID string) error {
 	if err := a.database.DeleteTunnel(tunnelID); err != nil {
 		return err
 	}
-	a.triggerBackgroundSync()
 	a.emitTunnelsChanged()
 	return nil
 }
@@ -62,7 +60,6 @@ func (a *App) EditTunnel(tunnelID string, localPort int, remoteHost string, remo
 	if err != nil {
 		return models.TunnelInfo{}, err
 	}
-	a.triggerBackgroundSync()
 	a.emitTunnelsChanged()
 	return tunnel, nil
 }
@@ -84,7 +81,9 @@ func (a *App) ToggleTunnel(sessionID string, tunnelID string, localPort int, rem
 }
 
 func (a *App) emitTunnelsChanged() {
-	application.Get().Event.Emit("tunnels-changed", nil)
+	if wailsApp := application.Get(); wailsApp != nil {
+		wailsApp.Event.Emit("tunnels-changed", nil)
+	}
 }
 
 func validateTunnelParameters(localPort int, remoteHost string, remotePort int) error {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"image"
+	"image/jpeg"
 	"image/png"
 	"strconv"
 	"sync"
@@ -17,6 +18,7 @@ import (
 type RDPFrame struct {
 	SessionID string `json:"sessionId"`
 	Image     string `json:"image,omitempty"`
+	Mime      string `json:"mime,omitempty"`
 	Width     int    `json:"width"`
 	Height    int    `json:"height"`
 	Cursor    string `json:"cursor,omitempty"`
@@ -81,25 +83,45 @@ func (s *rdpSession) captureCursor(pointer *rdp.PointerUpdate) {
 	application.Get().Event.Emit("rdp-cursor", map[string]any{"sessionId": s.id, "cursor": cursor})
 }
 func (s *rdpSession) stream() {
-	ticker := time.NewTicker(100 * time.Millisecond)
-	defer ticker.Stop()
-	var latest *image.RGBA
+	const frameInterval = 100 * time.Millisecond
+	var (
+		latest *image.RGBA
+		timer  *time.Timer
+		timerC <-chan time.Time
+	)
+	defer func() {
+		if timer != nil {
+			timer.Stop()
+		}
+	}()
+
 	for {
 		select {
 		case <-s.ctx.Done():
 			return
 		case latest = <-s.images:
-		case <-ticker.C:
+			// Arm the frame timer only when new pixels arrive so idle sessions wake zero times.
+			if timerC == nil {
+				if timer == nil {
+					timer = time.NewTimer(frameInterval)
+				} else {
+					timer.Reset(frameInterval)
+				}
+				timerC = timer.C
+			}
+		case <-timerC:
+			timerC = nil
 			if latest == nil {
 				continue
 			}
 			var data bytes.Buffer
-			if err := png.Encode(&data, latest); err != nil {
+			if err := jpeg.Encode(&data, latest, &jpeg.Options{Quality: 80}); err != nil {
 				latest = nil
 				continue
 			}
 			s.frameMu.Lock()
 			s.frame.Image = base64.StdEncoding.EncodeToString(data.Bytes())
+			s.frame.Mime = "image/jpeg"
 			s.frame.Width = latest.Rect.Dx()
 			s.frame.Height = latest.Rect.Dy()
 			s.frame.Sequence++

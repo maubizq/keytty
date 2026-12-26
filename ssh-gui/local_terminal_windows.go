@@ -21,11 +21,17 @@ func startLocalTerminal(cols, rows int) (sessions.LocalTerminal, error) {
 		shell = "cmd.exe"
 	}
 
-	terminal, err := conpty.Start(
-		shell,
+	opts := []conpty.ConPtyOption{
 		conpty.ConPtyDimensions(cols, rows),
 		conpty.ConPtyEnv(append(os.Environ(), "TERM=xterm-256color")),
-	)
+	}
+	if homeDir, err := os.UserHomeDir(); err == nil && homeDir != "" {
+		opts = append(opts, conpty.ConPtyWorkDir(homeDir))
+	} else if profile := os.Getenv("USERPROFILE"); profile != "" {
+		opts = append(opts, conpty.ConPtyWorkDir(profile))
+	}
+
+	terminal, err := conpty.Start(shell, opts...)
 	if err != nil {
 		return nil, err
 	}

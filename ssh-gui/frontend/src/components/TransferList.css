@@ -1,18 +1,18 @@
 .transfer-list { padding: 12px; }
-.transfer-empty { color: var(--text-muted); text-align: center; padding: 40px; }
-.transfer-alert { color: var(--red); }
+.transfer-empty { color: var(--on-surface-variant); text-align: center; padding: 40px; }
+.transfer-alert { color: var(--error); }
 .transfer-table-scroll { overflow-x: auto; }
 .transfer-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.transfer-direction { color: var(--text-secondary); text-align: center; }
+.transfer-direction { color: var(--on-surface-variant); text-align: center; }
 .transfer-direction svg { display: block; width: 14px; height: 14px; }
 .transfer-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .transfer-number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .transfer-progress-cell { display: flex; align-items: center; gap: 8px; }
-.transfer-percent { width: 36px; flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
-.transfer-progress { flex: 1; height: 8px; overflow: hidden; border-radius: 4px; background: var(--border-subtle); }
-.transfer-progress-fill { height: 100%; background: var(--green); transition: width 0.2s; }
-.transfer-progress-fill[data-status="error"] { background: var(--red); }
-.transfer-progress-fill[data-status="cancelled"] { background: var(--text-muted); }
+.transfer-percent { width: 36px; flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; color: var(--on-surface-variant); }
+.transfer-progress { flex: 1; height: 8px; overflow: hidden; border-radius: 4px; background: var(--surface-container); border: 1px solid var(--outline-variant); }
+.transfer-progress-fill { height: 100%; background: var(--success); transition: width 0.2s; }
+.transfer-progress-fill[data-status="error"] { background: var(--error); }
+.transfer-progress-fill[data-status="cancelled"] { background: var(--on-surface-variant); }
 .transfer-status {
   display: inline-block;
   padding: 3px 8px;
@@ -20,12 +20,13 @@
   font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
-  background: var(--bg-hover);
-  color: var(--text-secondary);
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  border: 1px solid var(--outline-variant);
 }
-.transfer-status[data-status="done"] { color: var(--green); background: rgba(34, 197, 94, 0.12); }
-.transfer-status[data-status="active"] { color: var(--blue); }
-.transfer-status[data-status="error"] { color: var(--red); }
+.transfer-status[data-status="done"] { color: var(--on-secondary-container); background: var(--secondary-container); border-color: transparent; }
+.transfer-status[data-status="active"] { color: var(--primary); background: var(--surface-container); border-color: var(--primary); }
+.transfer-status[data-status="error"] { color: var(--on-error-container); background: var(--error-container); border-color: transparent; }
 .transfer-actions { text-align: right; }
 .transfer-action {
   display: inline-flex;
@@ -34,14 +35,14 @@
   width: 26px;
   height: 26px;
   padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: color-mix(in oklab, var(--red), black 10%);
-  color: white;
+  border: 1px solid var(--outline-variant);
+  border-radius: 6px;
+  background: var(--error-container);
+  color: var(--on-error-container);
   cursor: pointer;
 }
-.transfer-action:hover:not(:disabled) { background: var(--red); color: white; }
-.transfer-action:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.transfer-action:hover:not(:disabled) { background: var(--error); color: var(--surface-lowest); border-color: var(--error); }
+.transfer-action:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .transfer-action:disabled { opacity: 0.5; cursor: default; }
 .transfer-action svg { width: 14px; height: 14px; }
 .transfer-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }

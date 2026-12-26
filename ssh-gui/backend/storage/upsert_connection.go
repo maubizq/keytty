@@ -30,13 +30,14 @@ func (d *Database) UpsertConnection(connection *models.Connection) error {
 			auth_type,
 			password,
 			private_key_path,
+			key_id,
 			passphrase,
 			color,
 			jump_host_id,
 			source_share_id,
 			share_revoked
 		)
-		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			ssh_enabled=excluded.ssh_enabled,
 			rdp_config=COALESCE(excluded.rdp_config,connections.rdp_config),
@@ -50,6 +51,7 @@ func (d *Database) UpsertConnection(connection *models.Connection) error {
 			auth_type=excluded.auth_type,
 			password=excluded.password,
 			private_key_path=excluded.private_key_path,
+			key_id=excluded.key_id,
 			passphrase=excluded.passphrase,
 			color=excluded.color,
 			jump_host_id=excluded.jump_host_id,
@@ -69,6 +71,7 @@ func (d *Database) UpsertConnection(connection *models.Connection) error {
 		connection.AuthType,
 		connection.Password,
 		connection.PrivateKeyPath,
+		connection.KeyID,
 		connection.Passphrase,
 		connection.Color,
 		connection.JumpHostID,

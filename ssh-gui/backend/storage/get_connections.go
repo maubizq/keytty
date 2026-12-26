@@ -28,11 +28,13 @@ func (d *Database) GetConnections() (
 				auth_type,
 				password,
 				private_key_path,
+				key_id,
 				passphrase,
 				color,
 				jump_host_id,
 				source_share_id,
-				share_revoked
+				share_revoked,
+				COALESCE(detected_os, '')
 			FROM connections
 			ORDER BY name
 			`,
@@ -67,11 +69,13 @@ func (d *Database) GetConnections() (
 			&connection.AuthType,
 			&connection.Password,
 			&connection.PrivateKeyPath,
+			&connection.KeyID,
 			&connection.Passphrase,
 			&connection.Color,
 			&connection.JumpHostID,
 			&connection.SourceShareID,
 			&connection.ShareRevoked,
+			&connection.DetectedOS,
 		)
 
 		if err != nil {
@@ -84,16 +88,32 @@ func (d *Database) GetConnections() (
 		if err := decodeVNC(vncData, &connection); err != nil {
 			return nil, err
 		}
-		connection.Tunnels, err = d.getTunnelsByConnectionID(connection.ID)
-		if err != nil {
-			return nil, err
-		}
 
 		result =
 			append(
 				result,
 				connection,
 			)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// Release the single pool connection before issuing the batch tunnel query.
+	_ = rows.Close()
+
+	if len(result) > 0 {
+		tunnelsByConn, err := d.getAllTunnelsByConnection()
+		if err != nil {
+			return nil, err
+		}
+		for i := range result {
+			if t := tunnelsByConn[result[i].ID]; t != nil {
+				result[i].Tunnels = t
+			} else {
+				result[i].Tunnels = []models.TunnelInfo{}
+			}
+		}
 	}
 
 	return result, nil

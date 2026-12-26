@@ -19,6 +19,9 @@ func (a *App) validateConnection(c *models.Connection) error {
 	if !c.HasSSH() && !c.HasVNC() && !c.HasNoVNC() && !c.HasRDP() {
 		return fmt.Errorf("enable at least one connection access")
 	}
+	if c.KeyID != nil && strings.TrimSpace(*c.KeyID) == "" {
+		c.KeyID = nil
+	}
 	if c.HasSSH() {
 		c.Protocol = "ssh"
 		if c.Port < 1 || c.Port > 65535 || strings.TrimSpace(c.Username) == "" {
@@ -27,8 +30,17 @@ func (a *App) validateConnection(c *models.Connection) error {
 		if c.AuthType != "password" && c.AuthType != "private_key" {
 			return fmt.Errorf("unsupported SSH authentication")
 		}
-		if c.AuthType == "private_key" && strings.TrimSpace(strVal(c.PrivateKeyPath)) == "" {
-			return fmt.Errorf("SSH private key path is required")
+		if c.AuthType == "private_key" {
+			hasKeyID := c.KeyID != nil && *c.KeyID != ""
+			hasPath := strings.TrimSpace(strVal(c.PrivateKeyPath)) != ""
+			if !hasKeyID && !hasPath {
+				return fmt.Errorf("SSH private key or vault key is required")
+			}
+			if hasKeyID {
+				if _, err := a.database.GetSSHKeyByID(*c.KeyID); err != nil {
+					return fmt.Errorf("selected vault SSH key not found")
+				}
+			}
 		}
 		if strVal(c.JumpHostID) != "" {
 			if *c.JumpHostID == c.ID && c.ID != "" {

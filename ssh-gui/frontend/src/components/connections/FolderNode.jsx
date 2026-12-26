@@ -1,6 +1,6 @@
 import { useState } from "react";
 import ContextMenu from "./ContextMenu";
-import { FaFolder, FaFolderOpen, FaAngleLeft, FaAngleDown, FaEdit, FaTrash } from "react-icons/fa";
+import { Folder, FolderOpen, ChevronLeft, ChevronDown, Pencil, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 export default function FolderNode({ folder, expanded, onToggle, onEdit, onDelete, children, virtual = false }) {
@@ -14,9 +14,9 @@ export default function FolderNode({ folder, expanded, onToggle, onEdit, onDelet
   };
 
   const menuItems = [
-    { icon: <FaEdit />, label: t("connection.renameFolder"), onClick: () => onEdit(folder) },
+    { icon: <Pencil size={13} />, label: t("connection.renameFolder"), onClick: () => onEdit(folder) },
     { divider: true },
-    { icon: <FaTrash />, label: t("connection.deleteFolder"), danger: true, onClick: () => onDelete(folder) },
+    { icon: <Trash2 size={13} />, label: t("connection.deleteFolder"), danger: true, onClick: () => onDelete(folder) },
   ];
 
   return (
@@ -27,14 +27,14 @@ export default function FolderNode({ folder, expanded, onToggle, onEdit, onDelet
         onContextMenu={virtual ? undefined : handleContextMenu}
       >
         <span style={{ fontSize: "14px", flexShrink: 0 }}>
-          {expanded ? <FaFolderOpen /> : <FaFolder />}
+          {expanded ? <FolderOpen size={14} /> : <Folder size={14} />}
         </span>
         <div className="conn-info">
           <div className="conn-name">{folder.name}</div>
         </div>
 
-        <span style={{ fontSize: "9px", color: "var(--text-muted)", width: "10px", flexShrink: 0 }}>
-          {expanded ? <FaAngleDown /> : <FaAngleLeft />}
+        <span style={{ fontSize: "9px", color: "var(--text-muted)", width: "12px", flexShrink: 0 }}>
+          {expanded ? <ChevronDown size={12} /> : <ChevronLeft size={12} />}
         </span>
       </div>
 

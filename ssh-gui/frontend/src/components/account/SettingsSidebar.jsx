@@ -1,11 +1,9 @@
-import { FaCloud, FaDownload, FaPalette, FaShieldAlt, FaUser } from "react-icons/fa";
+import { Download, Palette, Shield } from "lucide-react";
 
 const ITEMS = [
-  { id: "account", icon: FaUser },
-  { id: "sync", icon: FaCloud },
-  { id: "appearance", icon: FaPalette },
-  { id: "security", icon: FaShieldAlt },
-  { id: "updates", icon: FaDownload },
+  { id: "appearance", icon: Palette },
+  { id: "security", icon: Shield },
+  { id: "updates", icon: Download },
 ];
 
 export default function SettingsSidebar({ activeSection, onSelect, t }) {
@@ -20,7 +18,7 @@ export default function SettingsSidebar({ activeSection, onSelect, t }) {
             className={`settings-nav-item${activeSection === id ? " active" : ""}`}
             onClick={() => onSelect(id)}
           >
-            <Icon aria-hidden="true" />
+            <Icon size={15} aria-hidden="true" />
             <span>{t(`settings.sections.${id}`)}</span>
           </button>
         ))}

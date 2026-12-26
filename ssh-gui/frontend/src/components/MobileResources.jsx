@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { FaArrowDown, FaArrowUp } from "react-icons/fa";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { GetSystemStats } from "../../bindings/ssh-gui/app";
 import { CPUDetails, MemoryDetails, DiskDetails } from "./ResourceDetails";
 import { fmtGB, fmtBps, fmtUptime } from "./resourceFormat";
@@ -40,18 +40,48 @@ export default function MobileResources({ sessionId, disconnected }) {
     if (!sessionId || disconnected) return;
     let active = true;
     let timer;
+    let inFlight = false;
+
+    const scheduleNext = () => {
+      clearTimeout(timer);
+      if (active && !document.hidden) {
+        timer = setTimeout(fetchStats, 5000);
+      }
+    };
+
     const fetchStats = async () => {
+      if (!active || document.hidden || inFlight) return;
+      clearTimeout(timer);
+      inFlight = true;
       try {
         const result = await GetSystemStats(sessionId);
         if (active) setStats(result);
       } catch {
         // keep the last sample while the session recovers
       } finally {
-        if (active) timer = setTimeout(fetchStats, 3000);
+        inFlight = false;
+        scheduleNext();
       }
     };
-    fetchStats();
-    return () => { active = false; clearTimeout(timer); };
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        clearTimeout(timer);
+      } else {
+        fetchStats();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    if (!document.hidden) {
+      fetchStats();
+    }
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [sessionId, disconnected]);
 
   if (!stats) {
@@ -82,10 +112,10 @@ export default function MobileResources({ sessionId, disconnected }) {
       </Card>
       <Card title={t("mobile.network")} value="">
         <div className="resource-detail-row">
-          <span><FaArrowDown /> RX</span><span>{fmtBps(stats.netRxBps)}</span>
+          <span><ArrowDown size={13} /> RX</span><span>{fmtBps(stats.netRxBps)}</span>
         </div>
         <div className="resource-detail-row">
-          <span><FaArrowUp /> TX</span><span>{fmtBps(stats.netTxBps)}</span>
+          <span><ArrowUp size={13} /> TX</span><span>{fmtBps(stats.netTxBps)}</span>
         </div>
       </Card>
       <Card title={t("mobile.diskIo")} value="">

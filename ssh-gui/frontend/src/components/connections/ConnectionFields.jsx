@@ -1,4 +1,5 @@
 import { useId } from "react";
+import KeyttySelect from "../common/KeyttySelect";
 
 export function Input({ label, labelAction, value, onChange, type = "text", placeholder, disabled, ...props }) {
   const id = useId();
@@ -15,7 +16,8 @@ export function Select({ label, value, onChange, children, disabled }) {
   const id = useId();
   return <div className="form-group">
     <label className="form-label" htmlFor={id}>{label}</label>
-    <select id={id} className="modern-input" value={value ?? ""} disabled={disabled}
-      onChange={event => onChange(event.target.value)}>{children}</select>
+    <KeyttySelect id={id} value={value ?? ""} disabled={disabled} onChange={onChange}>
+      {children}
+    </KeyttySelect>
   </div>;
 }

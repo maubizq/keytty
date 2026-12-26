@@ -1,10 +1,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { FaFolder, FaEdit, FaTrash, FaDownload } from "react-icons/fa";
-import { RiFileEditFill } from "react-icons/ri";
-import { MdCreateNewFolder } from "react-icons/md";
+import { ArrowLeft, Folder, Pencil, Trash2, Download, FilePenLine, FolderPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-
 
 export default function FileContextMenu({
   x,
@@ -12,6 +9,7 @@ export default function FileContextMenu({
   visible,
   item,
   onDownload,
+  onDownloadToLocal,
   onDelete,
   onRename,
   onNewFolder,
@@ -25,10 +23,7 @@ export default function FileContextMenu({
     if (!visible) return;
 
     const handleDown = (e) => {
-      if (
-        ref.current &&
-        !ref.current.contains(e.target)
-      ) {
+      if (ref.current && !ref.current.contains(e.target)) {
         onClose?.();
       }
     };
@@ -43,38 +38,14 @@ export default function FileContextMenu({
       onClose?.();
     };
 
-    document.addEventListener(
-      "mousedown",
-      handleDown
-    );
-
-    document.addEventListener(
-      "keydown",
-      handleEsc
-    );
-
-    document.addEventListener(
-      "scroll",
-      handleScroll,
-      true
-    );
+    document.addEventListener("mousedown", handleDown);
+    document.addEventListener("keydown", handleEsc);
+    document.addEventListener("scroll", handleScroll, true);
 
     return () => {
-      document.removeEventListener(
-        "mousedown",
-        handleDown
-      );
-
-      document.removeEventListener(
-        "keydown",
-        handleEsc
-      );
-
-      document.removeEventListener(
-        "scroll",
-        handleScroll,
-        true
-      );
+      document.removeEventListener("mousedown", handleDown);
+      document.removeEventListener("keydown", handleEsc);
+      document.removeEventListener("scroll", handleScroll, true);
     };
   }, [visible, onClose]);
 
@@ -84,72 +55,56 @@ export default function FileContextMenu({
 
   const items = [];
 
-  /*
-   * Click derecho sobre espacio vacío
-   */
   if (item.isBackground) {
     items.push({
-      icon: <FaFolder />,
+      icon: <Folder size={13} />,
       label: t("files.newFolder"),
       onClick: () => onNewFolder(item),
     });
-  }
-
-  /*
-   * Click derecho sobre archivo
-   */
-  else if (!item.isDirectory) {
+  } else if (!item.isDirectory) {
     items.push({
-      icon: <RiFileEditFill />,
+      icon: <FilePenLine size={13} />,
       label: t("files.openEdit"),
       onClick: () => onOpenFile(item),
     });
+    if (onDownloadToLocal) {
+      items.push({
+        icon: <ArrowLeft size={13} />,
+        label: t("sftp.downloadToLocal"),
+        onClick: () => onDownloadToLocal(item),
+      });
+    }
     items.push({
-      icon: <FaDownload />,
+      icon: <Download size={13} />,
       label: t("files.download"),
       onClick: () => onDownload(item),
     });
-
     items.push({
-      icon: <FaEdit />,
+      icon: <Pencil size={13} />,
       label: t("files.rename"),
       onClick: () => onRename(item),
     });
-
+    items.push({ divider: true });
     items.push({
-      divider: true,
-    });
-
-    items.push({
-      icon: <FaTrash />,
+      icon: <Trash2 size={13} />,
       label: t("files.delete"),
       danger: true,
       onClick: () => onDelete(item),
     });
-  }
-
-  /*
-   * Click derecho sobre carpeta
-   */
-  else {
+  } else {
     items.push({
-      icon: <MdCreateNewFolder />,
+      icon: <FolderPlus size={13} />,
       label: t("files.newFolder"),
       onClick: () => onNewFolder(item),
     });
-
     items.push({
-      icon: <FaEdit />,
+      icon: <Pencil size={13} />,
       label: t("files.rename"),
       onClick: () => onRename(item),
     });
-
+    items.push({ divider: true });
     items.push({
-      divider: true,
-    });
-
-    items.push({
-      icon: <FaTrash />,
+      icon: <Trash2 size={13} />,
       label: t("files.delete"),
       danger: true,
       onClick: () => onDelete(item),
@@ -173,37 +128,22 @@ export default function FileContextMenu({
     <div
       ref={ref}
       className="ctx-menu"
-      style={{
-        left: adjustedX,
-        top: adjustedY,
-      }}
-      onContextMenu={(e) =>
-        e.preventDefault()
-      }
+      style={{ left: adjustedX, top: adjustedY }}
+      onContextMenu={(e) => e.preventDefault()}
     >
       {items.map((menuItem, i) =>
         menuItem.divider ? (
-          <div
-            key={i}
-            className="ctx-divider"
-          />
+          <div key={i} className="ctx-divider" />
         ) : (
           <button
             key={i}
-            className={`ctx-item${
-              menuItem.danger
-                ? " danger"
-                : ""
-            }`}
+            className={`ctx-item${menuItem.danger ? " danger" : ""}`}
             onClick={() => {
               menuItem.onClick();
               onClose?.();
             }}
           >
-            <span className="ctx-icon">
-              {menuItem.icon}
-            </span>
-
+            <span className="ctx-icon">{menuItem.icon}</span>
             {menuItem.label}
           </button>
         )

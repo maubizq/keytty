@@ -39,6 +39,7 @@ export function useConnections() {
   return {
     folders,
     connections,
+    setConnections,
     reload: load,
   };
 }

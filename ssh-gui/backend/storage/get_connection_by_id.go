@@ -26,11 +26,13 @@ func (d *Database) GetConnectionByID(
 			auth_type,
 			password,
 			private_key_path,
+			key_id,
 			passphrase,
 			color,
 			jump_host_id,
 			source_share_id,
-			share_revoked
+			share_revoked,
+			COALESCE(detected_os, '')
 		FROM connections
 		WHERE id = ?
 		`,
@@ -55,11 +57,13 @@ func (d *Database) GetConnectionByID(
 		&connection.AuthType,
 		&connection.Password,
 		&connection.PrivateKeyPath,
+		&connection.KeyID,
 		&connection.Passphrase,
 		&connection.Color,
 		&connection.JumpHostID,
 		&connection.SourceShareID,
 		&connection.ShareRevoked,
+		&connection.DetectedOS,
 	)
 
 	if err != nil {

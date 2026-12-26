@@ -19,3 +19,8 @@ func (d *Database) SetSetting(key, value string) error {
 	)
 	return err
 }
+
+func (d *Database) DeleteSetting(key string) error {
+	_, err := d.DB.Exec(`DELETE FROM settings WHERE key = ?`, key)
+	return err
+}

@@ -4,18 +4,50 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import "@xterm/xterm/css/xterm.css";
-import ConduiLogo from "./components/common/ConduiLogo";
-import { FaChevronLeft, FaCheck, FaCopy, FaEraser, FaExclamationTriangle, FaFolder, FaInbox, FaPaste, FaTimes, FaUser, FaTerminal, FaPlus } from "react-icons/fa";
-
-import { Events } from "@wailsio/runtime";
-import RemoteFileTree from "./components/files/RemoteFileTree";
+import keyttyIcon from "./assets/images/keytty-icon.png";
+import HostsDashboard from "./components/HostsDashboard";
+import CommandPalette from "./components/CommandPalette";
+import { getResolvedTheme, getTerminalTheme, toggleLightDark } from "./services/theme";
 import {
-  AcceptShare,
+  ArrowLeftRight,
+  ChevronLeft,
+  Code2,
+  Settings,
+  Copy,
+  Eraser,
+  AlertTriangle,
+  Folder,
+  KeyRound,
+  Layers,
+  Lock,
+  Minus,
+  Moon,
+  Network,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ClipboardPaste,
+  Play,
+  ScrollText,
+  Search,
+  Server,
+  ShieldCheck,
+  Square,
+  Sun,
+  X,
+  Plus,
+  RotateCw,
+  Pencil,
+  Trash2,
+} from "lucide-react";
+
+import { Events, Window } from "@wailsio/runtime";
+import SFTPWorkspace from "./components/files/SFTPWorkspace";
+import {
   CancelConnect,
-  CancelShare,
   CloseSession,
   ConnectSSH,
   ConnectSSHVia,
+  QuickConnectSSH,
   StartLocalTerminal,
   SendInput,
   ResizeTerminal,
@@ -25,15 +57,12 @@ import {
   UpdateConnection,
   DeleteConnection,
   DeleteFolder,
-  UploadFile,
-  EditTunnel,
   ApproveHostKey,
-  GetAccountStatus,
-  GetFeatures,
-  GetIncomingShares,
-  ReconcileSharedConnections,
-  SyncNow,
-  UploadDroppedFile,
+  GetAgentStatus,
+  GetSecurityStatus,
+  GetSnippets,
+  LockVault,
+  TryAutoUnlock,
 } from "../bindings/ssh-gui/app";
 
 import { hasAccess, protocols, isDesktop, defaultProtocol, connectionKey } from "./components/connections/connectionForm";
@@ -43,20 +72,18 @@ import VNCView from "./components/vnc/VNCView";
 import { connectVNC, connectNoVNC, closeVNC } from "./services/vnc";
 import VaultUnlock from "./components/account/VaultUnlock";
 import AccountModal from "./components/account/AccountModal";
-import ShareModal from "./components/account/ShareModal";
-import UnlockPendingConnectionModal from "./components/connections/UnlockPendingConnectionModal";
+import KeyVaultModal from "./components/keys/KeyVaultModal";
+import QuickConnectModal from "./components/connections/QuickConnectModal";
+import PortForwardingView from "./components/workspace/PortForwardingView";
+import SnippetsView from "./components/workspace/SnippetsView";
+import KnownHostsView from "./components/workspace/KnownHostsView";
+import LogsView from "./components/workspace/LogsView";
 
 import { isPhone, useIsPhone } from "./platform";
 import MobileNav from "./components/MobileNav";
-import useContainerRuntime from "./hooks/useContainerRuntime";
 import InAppWindowHost, { InAppWindowTabs } from "./components/InAppWindow";
 import { activateInAppWindow, closeSessionWindows } from "./inAppWindow";
 import MobileResources from "./components/MobileResources";
-import { BsThreeDots } from "react-icons/bs";
-import { GrRefresh } from "react-icons/gr";
-import { MdUploadFile } from "react-icons/md";
-import { FaLevelUpAlt, FaRedoAlt } from "react-icons/fa";
-import { TiFlashOutline } from "react-icons/ti";
 
 import TabBar from "./components/TabBar";
 import BottomPanel from "./components/BottomPanel";
@@ -74,256 +101,226 @@ import AssignFolderModal from "./components/connections/AssignFolderModal";
 import ContextMenu from "./components/connections/ContextMenu";
 import "./components/Layout.css";
 import { useTranslation } from "react-i18next";
-import { LuPlus } from "react-icons/lu";
 
-function PendingInviteNode({ invite, accepting, onAccept, onDecline }) {
-  const { t } = useTranslation();
-  return (
-    <div className="drawer-conn-item pending-invite-item">
-      <div className="conn-status">
-        <span className="pending-invite-dot">
-          <FaInbox />
-        </span>
-      </div>
+const GROUP_DOT_COLORS = [
+  "var(--primary)",
+  "var(--tertiary)",
+  "var(--secondary)",
+  "var(--outline)",
+];
 
-      <div className="conn-info">
-        <div className="conn-name">{t("app.sharedConnection")}</div>
-        <div className="conn-host">
-          {invite.ownerEmail || t("app.unknownSender")} · {invite.permissions === "write" ? t("app.readWrite") : t("app.readOnly")}
-        </div>
-      </div>
-
-      <div className={`conn-actions ${accepting ? "connecting" : ""}`}>
-        <button
-          className="conn-action-btn"
-          title={t("app.acceptInvitation")}
-          disabled={accepting}
-          onClick={(e) => {
-            e.stopPropagation();
-            onAccept(invite);
-          }}
-        >
-          {accepting ? <span className="conn-loader" /> : <FaCheck />}
-        </button>
-        <button
-          className="conn-action-btn delete"
-          title={t("app.declineInvitation")}
-          disabled={accepting}
-          onClick={(e) => {
-            e.stopPropagation();
-            onDecline(invite);
-          }}
-        >
-          <FaTimes />
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function LeftSidebar({
-  tabs,
-  folders,
+function WorkspaceSidebar({
+  collapsed,
+  onToggleCollapse,
+  activeTab,
+  navSection,
+  onNavigate,
+  onOpenSFTPView,
   connections,
-  pendingInvites,
-  acceptingInviteId,
-  connectingIds,
-  expandedFolders,
-  onToggleFolder,
-  onOpenConnection,
-  onCancelConnect,
-  onNewConnection,
+  folders,
+  selectedFolderId,
+  onSelectFolder,
+  agentLoadedCount,
+  logsCount,
   onNewFolder,
-  onEditConnection,
-  onDeleteConnection,
-  onAssignFolder,
   onEditFolder,
   onDeleteFolder,
-  onShareConnection,
-  onConnectVia,
-  onUnlockPendingConnection,
-  onAcceptInvite,
-  onDeclineInvite,
-  onOpenAccount,
-  accountStatus,
-  activeSessionId,
 }) {
   const { t } = useTranslation();
-  const [search, setSearch] = useState("");
-  const [emptyCtx, setEmptyCtx] = useState(null);
+  const [folderCtx, setFolderCtx] = useState(null);
 
-  const handleEmptyAreaContextMenu = (e) => {
-    if (e.target === e.currentTarget) {
-      e.preventDefault();
-      setEmptyCtx({ x: e.clientX, y: e.clientY });
-    }
-  };
-
-  const filtered = connections.filter(
-    (c) => !search || c.name?.toLowerCase().includes(search.toLowerCase()),
-  );
-  const filteredInvites = pendingInvites.filter((invite) => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      invite.ownerEmail?.toLowerCase().includes(q) ||
-      invite.permissions?.toLowerCase().includes(q)
-    );
-  });
+  const navItems = [
+    {
+      id: "hosts",
+      label: t("hosts.title"),
+      icon: <Server size={16} />,
+      badge: connections.length > 0 ? connections.length : null,
+      active: activeTab === null && navSection === "hosts",
+      onClick: () => onNavigate("hosts"),
+    },
+    {
+      id: "sftp",
+      label: t("sftp.tab"),
+      icon: <ArrowLeftRight size={16} />,
+      active: activeTab === "__sftp__",
+      onClick: onOpenSFTPView,
+    },
+    {
+      id: "keychain",
+      label: t("nav.keychain"),
+      icon: <KeyRound size={16} />,
+      badge: agentLoadedCount > 0 ? agentLoadedCount : null,
+      badgeAccent: agentLoadedCount > 0,
+      active: activeTab === null && navSection === "keychain",
+      onClick: () => onNavigate("keychain"),
+    },
+    {
+      id: "port-forwarding",
+      label: t("nav.portForwarding"),
+      icon: <Network size={16} />,
+      active: activeTab === null && navSection === "port-forwarding",
+      onClick: () => onNavigate("port-forwarding"),
+    },
+    {
+      id: "snippets",
+      label: t("nav.snippets"),
+      icon: <Code2 size={16} />,
+      active: activeTab === null && navSection === "snippets",
+      onClick: () => onNavigate("snippets"),
+    },
+    {
+      id: "known-hosts",
+      label: t("nav.knownHosts"),
+      icon: <ShieldCheck size={16} />,
+      active: activeTab === null && navSection === "known-hosts",
+      onClick: () => onNavigate("known-hosts"),
+    },
+    {
+      id: "logs",
+      label: t("nav.logs"),
+      icon: <ScrollText size={16} />,
+      badge: logsCount > 0 ? logsCount : null,
+      active: activeTab === null && navSection === "logs",
+      onClick: () => onNavigate("logs"),
+    },
+  ];
 
   return (
-    <div className="sidebar-container">
-      <div className="sidebar">
-        <div className="sidebar-header">
-          <span className="sidebar-title">{t("app.connections")}</span>
-          <div className="sidebar-header-actions">
+    <aside className={`ws-sidebar${collapsed ? " collapsed" : ""}`} aria-label="Workspace navigation">
+      <div className="ws-sidebar-top">
+        <nav aria-label="Primary" className="ws-nav">
+          {navItems.map((item) => (
             <button
-              className="sidebar-icon-btn"
-              title={t("app.newConnection")}
-              onClick={onNewConnection}
+              key={item.id}
+              type="button"
+              className={`ws-nav-item${item.active ? " active" : ""}`}
+              title={item.label}
+              aria-label={item.label}
+              onClick={item.onClick}
             >
-              <LuPlus />
+              <span className="ws-nav-left">
+                {item.icon}
+                <span className="ws-nav-label">{item.label}</span>
+              </span>
+              {item.badge !== null && item.badge !== undefined && (
+                <span className={`ws-nav-badge${item.badgeAccent ? " accent" : ""}`}>
+                  {item.badge}
+                </span>
+              )}
             </button>
+          ))}
+        </nav>
+
+        <div className="ws-groups">
+          <div className="ws-groups-header">
+            <span className="ws-groups-title">{t("hosts.groups")}</span>
             <button
-              className="sidebar-icon-btn"
+              type="button"
+              className="ws-groups-add"
               title={t("app.newFolder")}
+              aria-label={t("app.newFolder")}
               onClick={onNewFolder}
             >
-              <FaFolder />
+              <Plus size={14} />
             </button>
           </div>
+
+          <div className="ws-group-list">
+            <button
+              type="button"
+              className={`ws-group-btn${selectedFolderId === "all" && activeTab === null && navSection === "hosts" ? " active" : ""}`}
+              onClick={() => onSelectFolder("all")}
+            >
+              <span className="ws-group-left">
+                <Layers size={14} style={{ color: "var(--primary)" }} />
+                <span className="ws-group-name">{t("hosts.allGroups")}</span>
+              </span>
+              <span className="ws-group-count">{connections.length}</span>
+            </button>
+
+            {folders.map((folder, index) => {
+              const count = connections.filter((c) => c.folderId === folder.id).length;
+              const isActive =
+                selectedFolderId === folder.id && activeTab === null && navSection === "hosts";
+              return (
+                <button
+                  key={folder.id}
+                  type="button"
+                  className={`ws-group-btn${isActive ? " active" : ""}`}
+                  onClick={() => onSelectFolder(folder.id)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setFolderCtx({ x: e.clientX, y: e.clientY, folder });
+                  }}
+                >
+                  <span className="ws-group-left">
+                    <span
+                      className="ws-group-dot"
+                      style={{ background: GROUP_DOT_COLORS[index % GROUP_DOT_COLORS.length] }}
+                      aria-hidden="true"
+                    />
+                    <span className="ws-group-name">{folder.name}</span>
+                  </span>
+                  <span className="ws-group-count">{count}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
+      </div>
 
-        <input
-          className="sidebar-search"
-          placeholder={t("app.searchConnections")}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-
-        <div
-          className="sidebar-list"
-          onContextMenu={handleEmptyAreaContextMenu}
+      <div className="ws-sidebar-footer">
+        <button
+          type="button"
+          className={`ws-nav-item${activeTab === null && navSection === "settings" ? " active" : ""}`}
+          title={t("settings.title")}
+          aria-label={t("settings.title")}
+          onClick={() => onNavigate("settings")}
         >
-          {filteredInvites.length > 0 && (
-            <FolderNode
-              folder={{ id: "__pending_invites", name: t("app.pendingInvitations") }}
-              expanded={expandedFolders.includes("__pending_invites")}
-              onToggle={onToggleFolder}
-              virtual
-            >
-              {filteredInvites.map((invite) => (
-                <PendingInviteNode
-                  key={invite.id}
-                  invite={invite}
-                  accepting={acceptingInviteId === invite.id}
-                  onAccept={onAcceptInvite}
-                  onDecline={onDeclineInvite}
-                />
-              ))}
-            </FolderNode>
-          )}
+          <span className="ws-nav-left">
+            <Settings size={16} />
+            <span className="ws-nav-label">{t("settings.title")}</span>
+          </span>
+          <kbd className="ws-kbd">Ctrl+,</kbd>
+        </button>
 
-          {folders.map((folder) => {
-            const fConns = filtered.filter((c) => c.folderId === folder.id);
-            if (fConns.length === 0 && search) return null;
-            return (
-              <FolderNode
-                key={folder.id}
-                folder={folder}
-                expanded={expandedFolders.includes(folder.id)}
-                onToggle={onToggleFolder}
-                onEdit={onEditFolder}
-                onDelete={onDeleteFolder}
-              >
-                {fConns.map((c) => (
-                  <ConnectionNode
-                    key={c.id}
-                    connection={{
-                      ...c,
-                      online: tabs.filter((tab) => tab.connectionId === c.id).length,
-                    }}
-                    connecting={protocols.some(protocol => !!connectingIds[connectionKey(c.id, protocol)])}
-                    connectingProtocols={Object.fromEntries(protocols.map(protocol => [protocol, !!connectingIds[connectionKey(c.id, protocol)]]))}
-                    connections={connections}
-                    folders={folders}
-                    onOpen={onOpenConnection}
-                    onCancelConnect={onCancelConnect}
-                    onEdit={onEditConnection}
-                    onDelete={onDeleteConnection}
-                    onAssignFolder={onAssignFolder}
-                    onShare={accountStatus?.loggedIn ? onShareConnection : undefined}
-                    onConnectVia={accountStatus?.tier === "pro" ? onConnectVia : undefined}
-                    onUnlockPending={onUnlockPendingConnection}
-                  />
-                ))}
-              </FolderNode>
-            );
-          })}
-
-          {filtered.filter((c) => !c.folderId || c.folderId === "").length >
-            0 && (
-            <div className="sidebar-group">
-              {folders.length > 0 && (
-                <div className="sidebar-group-label">{t("app.ungrouped")}</div>
-              )}
-              {filtered
-                .filter((c) => !c.folderId || c.folderId === "")
-                .map((c) => (
-                  <ConnectionNode
-                    key={c.id}
-                    connection={{
-                      ...c,
-                      online: tabs.filter((tab) => tab.connectionId === c.id).length,
-                    }}
-                    connecting={protocols.some(protocol => !!connectingIds[connectionKey(c.id, protocol)])}
-                    connectingProtocols={Object.fromEntries(protocols.map(protocol => [protocol, !!connectingIds[connectionKey(c.id, protocol)]]))}
-                    connections={connections}
-                    folders={folders}
-                    onOpen={onOpenConnection}
-                    onCancelConnect={onCancelConnect}
-                    onEdit={onEditConnection}
-                    onDelete={onDeleteConnection}
-                    onAssignFolder={onAssignFolder}
-                    onShare={accountStatus?.loggedIn ? onShareConnection : undefined}
-                    onConnectVia={accountStatus?.tier === "pro" ? onConnectVia : undefined}
-                    onUnlockPending={onUnlockPendingConnection}
-                  />
-                ))}
-            </div>
-          )}
-
-          {filtered.length === 0 && filteredInvites.length === 0 && (
-            <div
-              style={{
-                padding: "24px 12px",
-                textAlign: "center",
-                color: "var(--text-muted)",
-                fontSize: "12px",
-              }}
-            >
-              {search ? t("app.noResults") : t("app.noConnections")}
-            </div>
-          )}
-        </div>
-
-        {emptyCtx && (
-          <ContextMenu
-            x={emptyCtx.x}
-            y={emptyCtx.y}
-            items={[
-              { icon: <LuPlus />, label: t("app.newConnection"), onClick: onNewConnection },
-              { icon: <FaFolder />, label: t("app.newFolder"), onClick: onNewFolder },
-            ]}
-            onClose={() => setEmptyCtx(null)}
-          />
-        )}
+        <button
+          type="button"
+          className="ws-nav-item"
+          title={collapsed ? t("nav.expandNav") : t("nav.collapseNav")}
+          aria-label={collapsed ? t("nav.expandNav") : t("nav.collapseNav")}
+          onClick={onToggleCollapse}
+        >
+          <span className="ws-nav-left">
+            {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+            <span className="ws-nav-label">
+              {collapsed ? t("nav.expandNav") : t("nav.collapseNav")}
+            </span>
+          </span>
+        </button>
       </div>
 
-      <div className="sidebar-footer">
-        <ConduiLogo className="logo-image-sm" />
-      </div>
-    </div>
+      {folderCtx && (
+        <ContextMenu
+          x={folderCtx.x}
+          y={folderCtx.y}
+          items={[
+            {
+              icon: <Pencil size={13} />,
+              label: t("common.edit"),
+              onClick: () => onEditFolder(folderCtx.folder),
+            },
+            {
+              icon: <Trash2 size={13} />,
+              label: t("common.delete"),
+              danger: true,
+              onClick: () => onDeleteFolder(folderCtx.folder),
+            },
+          ]}
+          onClose={() => setFolderCtx(null)}
+        />
+      )}
+    </aside>
   );
 }
 
@@ -334,16 +331,14 @@ function App() {
   const termRef = useRef(null);
   const terminalsRef = useRef(new Map());
   const attachedSessionRef = useRef(null);
-  const fileTreeRef = useRef(null);
-  const syncInFlightRef = useRef(false);
 
   const [tabs, setTabs] = useState([]);
   const [activeTab, setActiveTab] = useState(null);
+  const [sftpTargetConnId, setSftpTargetConnId] = useState("");
   // Phone layout only (see mobile.css): one full-screen view at a time, picked
   // from the bottom nav: connections | terminal | resources | files | panel tab id.
   const phone = useIsPhone();
   const [mobileView, setMobileView] = useState("terminal");
-  const [fileTreePaths, setFileTreePaths] = useState({});
   const [connectingIds, setConnectingIds] = useState({});
   const updateConnecting = (id, pending) => {
     setConnectingIds((prev) => {
@@ -362,17 +357,73 @@ function App() {
   const [alertModal, setAlertModal] = useState(null);
   const showAlert = (message, title = t("app.notice")) =>
     setAlertModal({ title, message });
-  const { folders, connections, reload } = useConnections();
+  const { folders, connections, setConnections, reload } = useConnections();
 
-  // Vault & account state
   const [vaultUnlocked, setVaultUnlocked] = useState(false);
+  const [lockEnabled, setLockEnabled] = useState(false);
+  const [vaultChecking, setVaultChecking] = useState(true);
+  const [autoLockMinutes, setAutoLockMinutes] = useState(15);
+  const lastActivityRef = useRef(Date.now());
   const [accountModalOpen, setAccountModalOpen] = useState(false);
-  const [accountStatus, setAccountStatus] = useState(null);
-  const [updateRelease, setUpdateRelease] = useState(null); // non-null while a newer version is available
-  const [shareTarget, setShareTarget] = useState(null); // connection to share
-  const [unlockPendingTarget, setUnlockPendingTarget] = useState(null); // connections needing origin vault password
-  const [pendingInvites, setPendingInvites] = useState([]);
-  const [acceptingInviteId, setAcceptingInviteId] = useState(null);
+  const [keyVaultOpen, setKeyVaultOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [navCollapsed, setNavCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("keytty-nav-collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleNavCollapsed = () => {
+    setNavCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("keytty-nav-collapsed", next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  };
+  const [navSection, setNavSection] = useState("hosts");
+  const [selectedFolderId, setSelectedFolderId] = useState("all");
+  const [recentHostIds, setRecentHostIds] = useState(() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem("keytty-recent-hosts") || "[]");
+      return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string" && id) : [];
+    } catch {
+      return [];
+    }
+  });
+  const recordRecentHost = (connectionId) => {
+    if (!connectionId) return;
+    setRecentHostIds((prev) => {
+      const next = [connectionId, ...prev.filter((id) => id !== connectionId)].slice(0, 50);
+      try {
+        localStorage.setItem("keytty-recent-hosts", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [snippetsList, setSnippetsList] = useState([]);
+  const [snippetsDrawerOpen, setSnippetsDrawerOpen] = useState(true);
+  const [snippetsDrawerQuery, setSnippetsDrawerQuery] = useState("");
+  const [isDarkTheme, setIsDarkTheme] = useState(() => getResolvedTheme().mode === "dark");
+  const [logs, setLogs] = useState([]);
+  const addLog = (level, source, message) => {
+    const entry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: new Date().toLocaleTimeString(),
+      level,
+      source,
+      message,
+    };
+    setLogs((prev) => [entry, ...prev].slice(0, 200));
+  };
+  const [quickConnectTarget, setQuickConnectTarget] = useState(null);
+  const [quickConnectBusy, setQuickConnectBusy] = useState(false);
+  const [quickConnectError, setQuickConnectError] = useState("");
+  const [agentLoadedCount, setAgentLoadedCount] = useState(0);
+  const [updateRelease, setUpdateRelease] = useState(null);
   const [expandedFolders, setExpandedFolders] = useState([]);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -380,15 +431,7 @@ function App() {
   const [deleteFolderTarget, setDeleteFolderTarget] = useState(null);
   const [deleteFolderBusy, setDeleteFolderBusy] = useState(false);
   const [deleteFolderError, setDeleteFolderError] = useState("");
-  const [declineInviteTarget, setDeclineInviteTarget] = useState(null);
   const [terminalContextMenu, setTerminalContextMenu] = useState(null);
-  const [features, setFeatures] = useState({});
-
-  useEffect(() => {
-    GetFeatures()
-      .then(setFeatures)
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     // Allow native context menu in development mode
@@ -431,82 +474,167 @@ function App() {
   // Host key verification
   const [hostKeyPrompt, setHostKeyPrompt] = useState(null);
 
-  const refreshAccountStatus = async () => {
-    try {
-      const s = await GetAccountStatus();
-      setAccountStatus(s);
-    } catch (_) {}
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      let unlocked = false;
+      try {
+        unlocked = await TryAutoUnlock();
+      } catch (_) {}
+      let status = null;
+      try {
+        status = await GetSecurityStatus();
+      } catch (_) {}
+      if (!active) return;
+      setLockEnabled(!!status?.lockEnabled);
+      setAutoLockMinutes(status?.autoLockMinutes ?? 15);
+      setVaultUnlocked(Boolean(unlocked || (status && !status.vaultLocked)));
+      setVaultChecking(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const refreshSecurityStatus = () => {
+    GetSecurityStatus()
+      .then((status) => {
+        setLockEnabled(!!status?.lockEnabled);
+        setAutoLockMinutes(status?.autoLockMinutes ?? 15);
+      })
+      .catch(() => {});
   };
 
-  const refreshPendingInvites = async () => {
-    if (!accountStatus?.loggedIn) {
-      setPendingInvites([]);
-      return;
-    }
+  const handleLockVault = async () => {
     try {
-      const shares = await GetIncomingShares();
-      setPendingInvites((shares || []).filter((share) => share.status === "pending"));
-
-      // GetIncomingShares already excludes revoked/deleted shares, so any
-      // locally imported connection whose share id isn't in this list had
-      // its access pulled by the owner.
-      const activeShareIds = (shares || []).map((share) => share.id);
-      await ReconcileSharedConnections(activeShareIds);
-      await reload();
-    } catch (err) {
-      console.error("Failed to refresh share invitations", err);
+      await LockVault();
+    } finally {
+      setVaultUnlocked(false);
+      setAccountModalOpen(false);
+      setKeyVaultOpen(false);
     }
-  };
-
-  const rememberFileTreePath = (sessionId, path) => {
-    setFileTreePaths((prev) => {
-      if (prev[sessionId] === path) return prev;
-      return { ...prev, [sessionId]: path };
-    });
   };
 
   useEffect(() => {
-    if (vaultUnlocked) refreshAccountStatus();
+    if (!vaultUnlocked) {
+      setAgentLoadedCount(0);
+      return;
+    }
+    lastActivityRef.current = Date.now();
+    reload();
+    refreshSecurityStatus();
+    GetAgentStatus()
+      .then((status) => setAgentLoadedCount(status?.loadedCount || 0))
+      .catch(() => {});
+    GetSnippets()
+      .then((list) => setSnippetsList(list || []))
+      .catch(() => {});
   }, [vaultUnlocked]);
 
   useEffect(() => {
-    if (!vaultUnlocked || !accountStatus?.loggedIn) {
-      setPendingInvites([]);
-      return;
-    }
-
-    refreshPendingInvites();
-    const timer = window.setInterval(refreshPendingInvites, 30000);
-    return () => window.clearInterval(timer);
-  }, [vaultUnlocked, accountStatus?.loggedIn]);
-
-  useEffect(() => {
-    if (pendingInvites.length === 0) return;
-    setExpandedFolders((prev) =>
-      prev.includes("__pending_invites") ? prev : [...prev, "__pending_invites"],
-    );
-  }, [pendingInvites.length]);
+    const unsubAgent = Events.On("agent-changed", (event) => {
+      setAgentLoadedCount(event?.data?.loadedCount || 0);
+    });
+    const unsub = Events.On("vault-locked", () => {
+      setVaultUnlocked(false);
+      setAccountModalOpen(false);
+      setKeyVaultOpen(false);
+      setAgentLoadedCount(0);
+    });
+    return () => {
+      unsubAgent();
+      unsub();
+    };
+  }, []);
 
   useEffect(() => {
-    if (!vaultUnlocked || accountStatus?.tier !== "pro") return;
+    if (!vaultUnlocked) return;
+    const onKeyDown = (event) => {
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && event.shiftKey && event.key.toLowerCase() === "l") {
+        event.preventDefault();
+        if (lockEnabled) {
+          handleLockVault();
+        } else {
+          setNavSection("settings");
+          setActiveTab(null);
+        }
+      } else if (mod && !event.shiftKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        GetSnippets().then((list) => setSnippetsList(list || [])).catch(() => {});
+        setPaletteOpen((prev) => !prev);
+      } else if (mod && !event.shiftKey && event.key === ",") {
+        event.preventDefault();
+        setNavSection("settings");
+        setActiveTab(null);
+      } else if (mod && !event.shiftKey && event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        openNewConnection();
+      } else if (mod && !event.shiftKey && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        toggleNavCollapsed();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [vaultUnlocked, lockEnabled]);
 
-    const runProSync = async () => {
-      if (syncInFlightRef.current) return;
-      syncInFlightRef.current = true;
-      try {
-        await SyncNow();
-        await reload();
-        await refreshAccountStatus();
-      } catch (err) {
-        console.error("Pro sync check failed", err);
-      } finally {
-        syncInFlightRef.current = false;
+  useEffect(() => {
+    const syncMode = () => setIsDarkTheme(getResolvedTheme().mode === "dark");
+    window.addEventListener("themechange", syncMode);
+    return () => window.removeEventListener("themechange", syncMode);
+  }, []);
+
+  useEffect(() => {
+    const syncTerminalThemes = () => {
+      const nextTheme = getTerminalTheme();
+      terminalsRef.current.forEach((entry) => {
+        if (entry.container) {
+          entry.container.style.backgroundColor = nextTheme.background;
+        }
+        if (entry.term) {
+          entry.term.options.theme = { ...nextTheme };
+          if (entry.term.rows > 0) {
+            entry.term.refresh(0, entry.term.rows - 1);
+          }
+        }
+      });
+    };
+    window.addEventListener("themechange", syncTerminalThemes);
+    return () => window.removeEventListener("themechange", syncTerminalThemes);
+  }, []);
+
+  useEffect(() => {
+    if (!vaultUnlocked || !lockEnabled || autoLockMinutes <= 0) return;
+
+    const timeoutMs = autoLockMinutes * 60_000;
+    const markActivity = () => {
+      lastActivityRef.current = Date.now();
+    };
+    const checkIdle = () => {
+      if (Date.now() - lastActivityRef.current >= timeoutMs) {
+        handleLockVault();
       }
     };
 
-    const timer = window.setInterval(runProSync, 60000);
-    return () => window.clearInterval(timer);
-  }, [vaultUnlocked, accountStatus?.tier]);
+    const activityEvents = ["mousemove", "keydown", "mousedown", "touchstart", "wheel"];
+    activityEvents.forEach((evt) => window.addEventListener(evt, markActivity, { passive: true }));
+    document.addEventListener("visibilitychange", checkIdle);
+    const timer = window.setInterval(checkIdle, 15_000);
+
+    return () => {
+      activityEvents.forEach((evt) => window.removeEventListener(evt, markActivity));
+      document.removeEventListener("visibilitychange", checkIdle);
+      window.clearInterval(timer);
+    };
+  }, [vaultUnlocked, lockEnabled, autoLockMinutes]);
+
+  const handleOpenSFTP = (connection) => {
+    if (!connection?.id) return;
+    recordRecentHost(connection.id);
+    setSftpTargetConnId(connection.id);
+    setActiveTab("__sftp__");
+  };
 
   useEffect(() => {
     const unsub = Events.On("session-disconnected", (event) => {
@@ -516,6 +644,7 @@ function App() {
           t.id === payload.sessionId ? { ...t, disconnected: true } : t,
         ),
       );
+      addLog("info", "Session", `Disconnected session ${payload.sessionId.slice(0, 8)}`);
     });
     return () => unsub();
   }, []);
@@ -527,6 +656,19 @@ function App() {
     });
     return () => unsub();
   }, []);
+
+  useEffect(() => {
+    const unsub = Events.On("connection-os-detected", (event) => {
+      const { connectionId, detectedOs } = event.data || {};
+      if (!connectionId || !detectedOs) return;
+      setConnections((prev) =>
+        prev.map((c) => (c.id === connectionId ? { ...c, detectedOs } : c)),
+      );
+    });
+    return () => {
+      if (typeof unsub === "function") unsub();
+    };
+  }, [setConnections]);
 
   // Backend checks GitHub Releases once a day (and once on startup) and
   // emits these; drives the topbar update badge without opening any window.
@@ -552,18 +694,12 @@ function App() {
       const session = await connectSession(connection, protocol);
       const newSessionId = session.id;
       if (session.type === "ssh") {
-        setFileTreePaths((prev) => {
-          const next = { ...prev };
-          if (prev[tab.id]) {
-            next[newSessionId] = prev[tab.id];
-          }
-          delete next[tab.id];
-          return next;
-        });
         const entry = terminalsRef.current.get(tab.id);
         if (entry) {
           terminalsRef.current.delete(tab.id);
           entry.sessionId = newSessionId;
+          entry.lastRows = 0;
+          entry.lastCols = 0;
           terminalsRef.current.set(newSessionId, entry);
           if (attachedSessionRef.current === tab.id) {
             attachedSessionRef.current = newSessionId;
@@ -592,7 +728,6 @@ function App() {
   };
 
   const [formBusy, setFormBusy] = useState(false);
-  const [accountBusy, setAccountBusy] = useState(false);
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [connectionModalOpen, setConnectionModalOpen] = useState(false);
   const [assignFolderModalOpen, setAssignFolderModalOpen] = useState(false);
@@ -624,36 +759,16 @@ function App() {
     container.style.width = "100%";
     container.style.height = "100%";
 
-    const entry = { sessionId, term: null, fitAddon: null, container };
+    const entry = { sessionId, term: null, fitAddon: null, container, lastRows: 0, lastCols: 0 };
 
     const term = new Terminal({
-      cursorBlink: true,
+      cursorBlink: false,
       convertEol: true,
       allowProposedApi: true,
-      theme: {
-        background: "#111827",
-        foreground: "#c4bde0",
-        cursor: "#6366f1",
-        black: "#1f2937",
-        red: "#f87171",
-        green: "#27b65b",
-        yellow: "#fcd34d",
-        blue: "#3d7cc5",
-        magenta: "#c084fc",
-        cyan: "#00ddfa",
-        white: "#e5e7eb",
-        brightBlack: "#374151",
-        brightRed: "#f87171",
-        brightGreen: "#86efac",
-        brightYellow: "#fcd34d",
-        brightBlue: "#93c5fd",
-        brightMagenta: "#c084fc",
-        brightCyan: "#67e8f9",
-        brightWhite: "#f9fafb",
-      },
-      fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
-      fontSize: 12,
-      lineHeight: 1.5,
+      theme: { ...getTerminalTheme() },
+      fontFamily: '"Fira Code", "JetBrains Mono", Consolas, monospace',
+      fontSize: 13,
+      lineHeight: 1.35,
     });
 
     const fitAddon = new FitAddon();
@@ -719,10 +834,13 @@ function App() {
     const prevId = attachedSessionRef.current;
     if (prevId && prevId !== activeTab) {
       const prevEntry = terminalsRef.current.get(prevId);
-      if (prevEntry) holdingRef.current.appendChild(prevEntry.container);
+      if (prevEntry) {
+        if (prevEntry.term) prevEntry.term.options.cursorBlink = false;
+        holdingRef.current.appendChild(prevEntry.container);
+      }
     }
 
-    if (!activeTab || isDesktop(tabs.find(tab => tab.id === activeTab)?.type)) {
+    if (!activeTab || activeTab === "__sftp__" || isDesktop(tabs.find(tab => tab.id === activeTab)?.type)) {
       termRef.current = null;
       attachedSessionRef.current = null;
       return;
@@ -732,32 +850,68 @@ function App() {
     terminalRef.current.appendChild(entry.container);
     attachedSessionRef.current = activeTab;
     termRef.current = entry.term;
+    entry.term.options.cursorBlink = !document.hidden && document.hasFocus();
 
     entry.fitAddon.fit();
-    ResizeTerminal(activeTab, entry.term.rows, entry.term.cols);
+    if (entry.term.rows !== entry.lastRows || entry.term.cols !== entry.lastCols) {
+      entry.lastRows = entry.term.rows;
+      entry.lastCols = entry.term.cols;
+      ResizeTerminal(activeTab, entry.term.rows, entry.term.cols);
+    }
     focusTerminal();
   }, [activeTab, vaultUnlocked]);
+
+  // Pause cursor blink while unfocused or hidden so WebView2 skips idle timer repaints.
+  useEffect(() => {
+    const syncCursorBlink = () => {
+      if (!termRef.current) return;
+      termRef.current.options.cursorBlink = !document.hidden && document.hasFocus();
+    };
+    window.addEventListener("focus", syncCursorBlink);
+    window.addEventListener("blur", syncCursorBlink);
+    document.addEventListener("visibilitychange", syncCursorBlink);
+    return () => {
+      window.removeEventListener("focus", syncCursorBlink);
+      window.removeEventListener("blur", syncCursorBlink);
+      document.removeEventListener("visibilitychange", syncCursorBlink);
+    };
+  }, []);
 
   // Re-ajusta el tamaño del terminal actualmente visible cuando cambia el
   // tamaño de la ventana o del contenedor (p.ej. al aparecer la ResourceBar).
   useEffect(() => {
     if (!terminalRef.current) return;
 
+    let rafId = 0;
     const doFit = () => {
       const id = attachedSessionRef.current;
       if (!id) return;
       const entry = terminalsRef.current.get(id);
       if (!entry) return;
       entry.fitAddon.fit();
-      ResizeTerminal(id, entry.term.rows, entry.term.cols);
+      const { rows, cols } = entry.term;
+      if (rows !== entry.lastRows || cols !== entry.lastCols) {
+        entry.lastRows = rows;
+        entry.lastCols = cols;
+        ResizeTerminal(id, rows, cols);
+      }
     };
 
-    window.addEventListener("resize", doFit);
-    const ro = new ResizeObserver(doFit);
+    const scheduleFit = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        doFit();
+      });
+    };
+
+    window.addEventListener("resize", scheduleFit);
+    const ro = new ResizeObserver(scheduleFit);
     ro.observe(terminalRef.current);
 
     return () => {
-      window.removeEventListener("resize", doFit);
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", scheduleFit);
       ro.disconnect();
     };
   }, [vaultUnlocked]);
@@ -765,9 +919,6 @@ function App() {
   const activeTabData = tabs.find((t) => t.id === activeTab);
   const isLocalActive = activeTabData?.type === "local";
   const isDesktopActive = isDesktop(activeTabData?.type);
-  const dockerAvailable = useContainerRuntime(
-    !isLocalActive && !isDesktopActive && !activeTabData?.disconnected ? activeTab : null,
-  );
 
   // Opening/switching a session returns to the terminal on phones.
   useEffect(() => {
@@ -806,11 +957,6 @@ function App() {
         attachedSessionRef.current = null;
         termRef.current = null;
       }
-      setFileTreePaths((prev) => {
-        const next = { ...prev };
-        delete next[old.id];
-        return next;
-      });
     }
   };
   const addTab = (prev, tab) => (isPhone() ? [tab] : [...prev, tab]);
@@ -834,6 +980,7 @@ function App() {
 
     // On phones, tapping the connection that is already open just returns to it.
     if (existing && isPhone()) {
+      recordRecentHost(c.id);
       setActiveTab(existing.id);
       return;
     }
@@ -853,6 +1000,7 @@ function App() {
     try {
       const session = await connectSession(c, protocol);
 
+      recordRecentHost(c.id);
       await closeOtherSessionsOnPhone(session.id);
       setTabs((prev) => addTab(prev, {
         ...session,
@@ -860,6 +1008,7 @@ function App() {
         title: c.name,
         color: c.color,
       }));
+      addLog("info", "Session", `Connected to ${c.name} (${protocol.toUpperCase()})`);
 
       setActiveTab(session.id);
     } catch (err) {
@@ -943,106 +1092,6 @@ function App() {
     }
   };
 
-
-
-  const getUploadErrorMessage = (err) =>
-    typeof err === "string" ? err : err?.message || String(err);
-
-  const uploadFile = async () => {
-    // Si no hay una sesión SSH activa, detenemos la operación
-    if (!activeTab || isDesktop(tabs.find(tab => tab.id === activeTab)?.type)) {
-      showAlert(t("app.selectActiveSession"));
-      return;
-    }
-
-    const currentRemotePath = fileTreeRef.current?.currentPath || "/";
-
-    try {
-      await UploadFile(activeTab, currentRemotePath);
-
-      fileTreeRef.current?.refresh();
-    } catch (err) {
-      const message = getUploadErrorMessage(err);
-
-      if (message.includes("cancelad")) {
-        console.log("Subida cancelada por el usuario.");
-        return;
-      }
-      console.error("Error al subir archivo:", err);
-      showAlert(t("app.uploadError", { error: message }));
-    }
-  };
-
-  useEffect(() => {
-    const unsubscribe = Events.On(
-      "remote-files-dropped",
-      async (event) => {
-        const payload = event.data || {};
-        const targetAttrs = payload.details?.Attributes || payload.details?.attributes || {};
-        if (targetAttrs["data-remote-file-drop-target"] !== "true") return;
-        if (!activeTab || isLocalActive || isDesktopActive) {
-          showAlert(t("app.selectActiveSession"));
-          return;
-        }
-
-        const localPaths = (payload.files || []).filter(Boolean);
-        if (localPaths.length === 0) return;
-
-        const currentRemotePath = fileTreeRef.current?.currentPath || "/";
-        try {
-          for (const localPath of localPaths) {
-            await UploadDroppedFile(activeTab, currentRemotePath, localPath);
-          }
-          fileTreeRef.current?.refresh();
-        } catch (err) {
-          const message = getUploadErrorMessage(err);
-          if (message.includes("transferencia cancelada")) return;
-          console.error("Error al subir archivo arrastrado:", err);
-          showAlert(t("app.uploadError", { error: message }));
-        }
-      },
-    );
-
-    return () => unsubscribe();
-  }, [activeTab, isLocalActive, isDesktopActive, t]);
-
-  const handleAcceptInvite = async (invite) => {
-    setAcceptingInviteId(invite.id);
-    try {
-      await AcceptShare(invite.id, invite.encryptedKey, invite.blobId);
-      await reload();
-      await refreshPendingInvites();
-      setExpandedFolders((prev) =>
-        prev.includes("__pending_invites") ? prev : [...prev, "__pending_invites"],
-      );
-    } catch (err) {
-      console.error(err);
-      showAlert(typeof err === "string" ? err : err?.message || t("app.acceptInviteError"));
-    } finally {
-      setAcceptingInviteId(null);
-    }
-  };
-
-  const handleDeclineInvite = (invite) => {
-    setDeclineInviteTarget(invite);
-  };
-
-  const confirmDeclineInvite = async () => {
-    const invite = declineInviteTarget;
-    if (!invite) return;
-    setDeclineInviteTarget(null);
-    setAcceptingInviteId(invite.id);
-    try {
-      await CancelShare(invite.id);
-      await refreshPendingInvites();
-    } catch (err) {
-      console.error(err);
-      showAlert(typeof err === "string" ? err : err?.message || t("app.declineInviteError"));
-    } finally {
-      setAcceptingInviteId(null);
-    }
-  };
-
   const confirmDeleteConnection = async () => {
     if (!deleteTarget) return;
     setDeleteBusy(true);
@@ -1101,11 +1150,6 @@ function App() {
       termRef.current = null;
     }
 
-    setFileTreePaths((prev) => {
-      const next = { ...prev };
-      delete next[tabId];
-      return next;
-    });
     setTabs((prev) => prev.filter((t) => t.id !== tabId));
     if (activeTab === tabId) {
       const remaining = tabs.filter((t) => t.id !== tabId);
@@ -1113,311 +1157,457 @@ function App() {
     }
   };
 
-  // Show vault screen before main UI
+  // Wait for startup optional auto-unlock check before rendering lock screen.
+  if (vaultChecking) {
+    return <div className="vault-screen" />;
+  }
   if (!vaultUnlocked) {
     return <VaultUnlock onUnlocked={() => setVaultUnlocked(true)} />;
   }
 
   return (
     <div className={`app-shell${tabs.length > 0 ? " has-tabs" : ""}${phone ? ` mobile-view-${mobileView}` : ""}`}>
-      {/* Contenedor oculto donde "viven" los terminales de pestañas no
-          activas: preserva su instancia de xterm (scroll, cursor, pantalla
-          alternativa) en vez de destruirla al cambiar de pestaña. */}
+      {/* Preserves xterm instances for background tabs without destroying scrollback. */}
       <div ref={holdingRef} style={{ position: "absolute", width: 0, height: 0, overflow: "hidden", visibility: "hidden" }} />
-      <div className="topbar">
-        {phone && tabs.length > 0 && activeTabData && (
-          <button
-            type="button"
-            className="topbar-back-btn"
-            aria-label={t("mobile.disconnect")}
-            onClick={() => setDisconnectTarget(activeTabData)}
-          >
-            <FaChevronLeft />
-            <span style={{ color: activeTabData.color || undefined }}>{activeTabData.title}</span>
-          </button>
-        )}
-        <div className="topbar-logo">
-          <ConduiLogo horizontal className="topbar-logo-image" />
-          <span className="topbar-logo-tagline">{t("app.sshManager")}</span>
-        </div>
-        <InAppWindowTabs sessionNames={Object.fromEntries(tabs.map((tab) => [tab.id, tab.title]))} />
-        <div className="topbar-account">
-          {updateRelease && (
+
+      <TabBar
+        tabs={tabs}
+        activeTab={activeTab}
+        navSection={navSection}
+        brandIcon={!phone ? keyttyIcon : undefined}
+        onSelect={setActiveTab}
+        onSelectHosts={() => {
+          setNavSection("hosts");
+          setActiveTab(null);
+        }}
+        onClose={handleCloseTab}
+        onReconnect={handleReconnect}
+        onOpenLocalTerminal={handleOpenLocalTerminal}
+        onNewConnection={openNewConnection}
+        onOpenKeyVault={() => {
+          setNavSection("keychain");
+          setActiveTab(null);
+        }}
+        connections={connections}
+        onOpenConnection={handleOpenConnection}
+        connectingIds={connectingIds}
+        leftSlot={
+          phone && tabs.length > 0 && activeTabData ? (
             <button
-              className="topbar-update-badge"
-              onClick={() => setAccountModalOpen(true)}
-              title={
-                updateRelease.Version
-                  ? t("app.updateAvailableVersion", { version: updateRelease.Version })
-                  : t("app.updateAvailable")
-              }
+              type="button"
+              className="topbar-back-btn"
+              aria-label={t("mobile.disconnect")}
+              onClick={() => setDisconnectTarget(activeTabData)}
             >
-              <span className="topbar-update-dot" />
-              {t("app.updateAvailable")}
+              <ChevronLeft size={14} />
+              <span style={{ color: activeTabData.color || undefined }}>{activeTabData.title}</span>
             </button>
-          )}
-          <button
-            className="topbar-account-btn"
-            onClick={() => setAccountModalOpen(true)}
-            title={accountStatus?.loggedIn ? accountStatus.email : t("app.signInToSync")}
-          >
-            {accountStatus?.loggedIn ? (
-              <>
-                <span className="topbar-avatar-sm">
-                  {accountStatus.email?.[0]?.toUpperCase()}
-                </span>
-                <span className="topbar-account-email">{accountStatus.email}</span>
-                <span className={`tier-badge tier-${accountStatus.tier}`}>
-                  {accountStatus.tier === "pro" ? t("common.pro") : t("common.free")}
-                </span>
-              </>
-            ) : (
-              <>
-                <FaUser style={{ fontSize: 12 }} />
-                <span>{t("app.signIn")}</span>
-              </>
+          ) : null
+        }
+        rightSlot={
+          <>
+            <InAppWindowTabs sessionNames={Object.fromEntries(tabs.map((tab) => [tab.id, tab.title]))} />
+            {updateRelease && (
+              <button
+                type="button"
+                className="topbar-update-badge"
+                onClick={() => {
+                  setNavSection("settings");
+                  setActiveTab(null);
+                }}
+                title={
+                  updateRelease.Version
+                    ? t("app.updateAvailableVersion", { version: updateRelease.Version })
+                    : t("app.updateAvailable")
+                }
+              >
+                <span className="topbar-update-dot" />
+                {t("app.updateAvailable")}
+              </button>
             )}
-          </button>
-        </div>
-      </div>
-      {/* TOP BAR */}
-      {/*
-      <div className="topbar">
-        <span className="topbar-logo">ModernTerm</span>
-        <div className="topbar-actions">
-          <button className="topbar-btn primary" onClick={openNewConnection}>
-            + New Connection
-          </button>
-          <button className="topbar-btn">Upload</button>
-          <button className="topbar-btn">Download</button>
-          <button className="topbar-btn">Tunnels</button>
-          <button className="topbar-btn">Settings</button>
-        </div>
-        <div className="topbar-search-wrap">
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-          </svg>
-          <input className="topbar-search" placeholder="Search (⌘K)" />
-        </div>
-        <div className="topbar-right">
-          <button className="topbar-icon-btn">Alerts</button>
-          <button className="topbar-icon-btn">Layout</button>
-          <div className="topbar-avatar">M</div>
-        </div>
-      </div>
-      */}
+            <button
+              type="button"
+              className="topbar-vault-pill"
+              onClick={() => {
+                setNavSection("keychain");
+                setActiveTab(null);
+              }}
+              title={agentLoadedCount > 0 ? t("nav.agentLoaded", { count: agentLoadedCount }) : t("nav.keychain")}
+            >
+              <span className="topbar-vault-dot" />
+              <span>
+                {agentLoadedCount > 0
+                  ? t("nav.agentLoaded", { count: agentLoadedCount })
+                  : "Local Vault"}
+              </span>
+            </button>
+            {!phone && (
+              <button
+                type="button"
+                className="topbar-palette-btn"
+                title="Command Palette (Ctrl+K)"
+                aria-label="Command Palette"
+                onClick={() => {
+                  GetSnippets().then((list) => setSnippetsList(list || [])).catch(() => {});
+                  setPaletteOpen(true);
+                }}
+              >
+                <Search size={13} />
+                <kbd>Ctrl+K</kbd>
+              </button>
+            )}
+            <button
+              type="button"
+              className="topbar-util-btn"
+              title={isDarkTheme ? "Switch to Light mode" : "Switch to Dark mode"}
+              aria-label="Toggle dark mode"
+              onClick={toggleLightDark}
+            >
+              {isDarkTheme ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+            {lockEnabled && (
+              <button
+                type="button"
+                className="topbar-util-btn"
+                title={t("app.lockVault")}
+                aria-label={t("app.lockVault")}
+                onClick={handleLockVault}
+              >
+                <Lock size={15} />
+              </button>
+            )}
+            <button
+              type="button"
+              className={`topbar-util-btn${activeTab === null && navSection === "settings" ? " active" : ""}`}
+              title={t("settings.title")}
+              aria-label={t("settings.title")}
+              onClick={() => {
+                setNavSection("settings");
+                setActiveTab(null);
+              }}
+            >
+              <Settings size={15} />
+              {updateRelease && <span className="topbar-util-dot" />}
+            </button>
+            {!phone && (
+              <div className="window-controls" aria-label="Window controls">
+                <button
+                  type="button"
+                  className="window-ctrl-btn"
+                  title="Minimize"
+                  aria-label="Minimize"
+                  onClick={() => Window.Minimise()}
+                >
+                  <Minus size={13} />
+                </button>
+                <button
+                  type="button"
+                  className="window-ctrl-btn"
+                  title="Maximize"
+                  aria-label="Maximize"
+                  onClick={() => Window.ToggleMaximise()}
+                >
+                  <Square size={11} />
+                </button>
+                <button
+                  type="button"
+                  className="window-ctrl-btn window-ctrl-close"
+                  title={t("common.close")}
+                  aria-label={t("common.close")}
+                  onClick={() => Window.Close()}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            )}
+          </>
+        }
+      />
 
-      {/* MAIN */}
-      <div className="main-content">
+      <div className="body-shell">
         <InAppWindowHost />
-        <LeftSidebar
-          tabs={tabs}
-          folders={folders}
-          connections={connections}
-          pendingInvites={pendingInvites}
-          acceptingInviteId={acceptingInviteId}
-          expandedFolders={expandedFolders}
-          onToggleFolder={(id) =>
-            setExpandedFolders((prev) =>
-              prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-            )
-          }
-          onOpenConnection={handleOpenConnection}
-          onCancelConnect={handleCancelConnect}
-          onNewConnection={openNewConnection}
-          onNewFolder={openNewFolder}
-          onEditConnection={(c) => {
-            setEditingConnection(c);
-            setConnectionModalOpen(true);
-          }}
-          onDeleteConnection={(c) => {
-            setDeleteError("");
-            setDeleteTarget(c);
-          }}
-          onAssignFolder={(c) => {
-            setAssigningConnection(c);
-            setAssignFolderModalOpen(true);
-          }}
-          onEditFolder={(f) => {
-            setEditingFolder(f);
-            setFolderModalOpen(true);
-          }}
-          onDeleteFolder={(f) => {
-            setDeleteFolderError("");
-            setDeleteFolderTarget(f);
-          }}
-          connectingIds={connectingIds}
-          activeSessionId={activeTab}
-          onShareConnection={(c) => setShareTarget(c)}
-          onUnlockPendingConnection={() => setUnlockPendingTarget(connections.filter((c) => c.passwordPending))}
-          onConnectVia={handleConnectVia}
-          onAcceptInvite={handleAcceptInvite}
-          onDeclineInvite={handleDeclineInvite}
-          onOpenAccount={() => setAccountModalOpen(true)}
-          accountStatus={accountStatus}
-        />
-
-        {/* Main card — tarjeta única con solapas arriba */}
-        <div className="main-card">
-          <TabBar
-            tabs={tabs}
+        {!phone && (
+          <WorkspaceSidebar
+            collapsed={navCollapsed}
+            onToggleCollapse={toggleNavCollapsed}
             activeTab={activeTab}
-            onSelect={setActiveTab}
-            onClose={handleCloseTab}
-            onReconnect={handleReconnect}
-            onOpenLocalTerminal={handleOpenLocalTerminal}
-            connectingIds={connectingIds}
+            navSection={navSection}
+            onNavigate={(section) => {
+              setNavSection(section);
+              setActiveTab(null);
+            }}
+            onOpenSFTPView={() => setActiveTab("__sftp__")}
+            connections={connections}
+            folders={folders}
+            selectedFolderId={selectedFolderId}
+            onSelectFolder={(folderId) => {
+              setSelectedFolderId(folderId);
+              setNavSection("hosts");
+              setActiveTab(null);
+            }}
+            agentLoadedCount={agentLoadedCount}
+            logsCount={logs.length}
+            onNewFolder={openNewFolder}
+            onEditFolder={(f) => {
+              setEditingFolder(f);
+              setFolderModalOpen(true);
+            }}
+            onDeleteFolder={(f) => {
+              setDeleteFolderError("");
+              setDeleteFolderTarget(f);
+            }}
           />
+        )}
+
+        <div className="main-workspace">
           <div
             className="card-inner"
-            style={{ display: tabs.length > 0 ? "flex" : "none" }}
+            style={{ display: activeTab && activeTab !== "__sftp__" ? "flex" : "none" }}
           >
             <div className="card-mid">
-              {!isLocalActive && !isDesktopActive && (
-              <div
-                className="files-panel"
-                data-file-drop-target
-                data-remote-file-drop-target="true"
-              >
-                <div className="files-drop-hint" aria-hidden="true">
-                  <MdUploadFile />
-                  <span>{t("app.dropUploadRemote")}</span>
-                </div>
-                <div className="files-header">
-                  {t("app.remoteFiles")}
-                  <div className="files-header-actions">
-                    <button
-                      className="files-header-btn"
-                      title={t("app.parentDirectory")}
-                      onClick={() => fileTreeRef.current?.goParent()}
-                    >
-                      <FaLevelUpAlt />
-                    </button>
-                    <button
-                      className="files-header-btn"
-                      title={t("app.uploadHere")}
-                      onClick={uploadFile}
-                    >
-                      <MdUploadFile />
-                    </button>
-                    <button
-                      className="files-header-btn"
-                      onClick={() => fileTreeRef.current?.refresh()}
-                    >
-                      <GrRefresh />
-                    </button>
-                    <button className="files-header-btn">
-                      <BsThreeDots />
-                    </button>
-                  </div>
-                </div>
-                <RemoteFileTree
-                  sessionId={activeTab}
-                  initialPath={fileTreePaths[activeTab] || activeTabData?.homePath || "/"}
-                  onPathChange={rememberFileTreePath}
-                  dbManagerEnabled={features.dbManager}
-                  ref={fileTreeRef}
-                />
-              </div>
-              )}
               <div className="terminal-card">
-                <div className="terminal-titlebar">
-                  <span
-                    className={
-                      "terminal-titlebar-dot" +
-                      (activeTabData?.disconnected ? " disconnected" : "")
-                    }
-                  />
-                  <span className="terminal-title">
-                    {activeTabData ? activeTabData.title : t("app.noSession")}
-                  </span>
-                  {activeTabData?.disconnected && (
-                    <span className="terminal-titlebar-status">
-                      {t("app.disconnected")}
-                    </span>
-                  )}
-                  <div className="terminal-titlebar-actions" />
-                </div>
-                <div className="terminal-container">
-                  <div
-                    ref={terminalRef}
-                    style={{ display: isDesktopActive ? "none" : "block" }}
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      setTerminalContextMenu({ x: event.clientX, y: event.clientY });
-                    }}
-                  />
-                  {tabs.filter(tab => ["vnc", "novnc"].includes(tab.type)).map(tab => (
-                    <VNCView key={tab.id} session={tab} active={tab.id === activeTab} setTabs={setTabs} />
-                  ))}
-                  {tabs.filter(tab => tab.type === "rdp").map(tab => (
-                    <RDPView key={tab.id} session={tab} active={tab.id === activeTab} setTabs={setTabs} />
-                  ))}
-                  {terminalContextMenu && !isDesktopActive && (
-                    <ContextMenu
-                      x={terminalContextMenu.x}
-                      y={terminalContextMenu.y}
-                      items={[
-                        {
-                          label: t("app.copy"),
-                          icon: <FaCopy />,
-                          onClick: copyTerminalSelection,
-                        },
-                        {
-                          label: t("app.paste"),
-                          icon: <FaPaste />,
-                          onClick: pasteIntoTerminal,
-                        },
-                        { divider: true },
-                        {
-                          label: t("app.clearConsole"),
-                          icon: <FaEraser />,
-                          onClick: clearTerminal,
-                        },
-                      ]}
-                      onClose={() => setTerminalContextMenu(null)}
+                {!isDesktopActive && (
+                  <div className="terminal-titlebar">
+                    <span
+                      className={
+                        "terminal-titlebar-dot" +
+                        (activeTabData?.disconnected ? " disconnected" : "")
+                      }
                     />
-                  )}
-                  {activeTabData?.disconnected && (
-                    <div className="terminal-disconnect-overlay">
-                      <div className="terminal-disconnect-icon">
-                        <FaExclamationTriangle />
-                      </div>
-                      <div className="terminal-disconnect-message">
-                        {t("app.sessionDisconnected")}
-                      </div>
-                      {!isLocalActive && (
-                        <div className="terminal-reconnect-spacer">
-                          <button
-                            className="terminal-reconnect-btn"
-                            disabled={!!connectingIds[connectionKey(activeTabData?.connectionId, activeTabData?.type || "ssh")]}
-                            onClick={() => handleReconnect(activeTabData)}
-                          >
-                            <FaRedoAlt />
-                             &nbsp;
-                            {!!connectingIds[connectionKey(activeTabData?.connectionId, activeTabData?.type || "ssh")]
-                              ? t("app.connecting")
-                              : t("app.reconnect")}
-                             
-                          </button>
-                          <button
-                            className="terminal-close-btn"
-                            title={t("common.close")}
-                            onClick={() => handleCloseTab(activeTabData.id)}
-                          >
-                            <FaTimes />
-                          </button>
-                        </div>
+                    <span className="terminal-title">
+                      {activeTabData ? activeTabData.title : t("app.noSession")}
+                    </span>
+                    {activeTabData && (
+                      <span className="terminal-proto-badge">
+                        {isLocalActive ? "LOCAL PTY" : "SSH"}
+                      </span>
+                    )}
+                    {(() => {
+                      const conn = activeTabData?.connectionId
+                        ? connections.find((c) => c.id === activeTabData.connectionId)
+                        : null;
+                      if (!conn || isLocalActive) return null;
+                      const jump = conn.jumpHostId
+                        ? connections.find((c) => c.id === conn.jumpHostId)?.name
+                        : "";
+                      return (
+                        <span className="terminal-addr">
+                          {conn.username ? `${conn.username}@` : ""}
+                          {conn.host}:{conn.port || 22}
+                          {jump ? ` · via ${jump}` : ""}
+                        </span>
+                      );
+                    })()}
+                    {activeTabData?.disconnected && (
+                      <span className="terminal-titlebar-status">
+                        {t("app.disconnected")}
+                      </span>
+                    )}
+                    <div className="terminal-titlebar-actions">
+                      {!isLocalActive && activeTabData?.connectionId && (
+                        <button
+                          type="button"
+                          className="term-action-btn"
+                          onClick={() => {
+                            const conn = connections.find((c) => c.id === activeTabData.connectionId);
+                            if (conn) handleOpenSFTP(conn);
+                          }}
+                        >
+                          <ArrowLeftRight size={13} />
+                          <span>{t("sftp.tab")}</span>
+                        </button>
                       )}
+                      <button
+                        type="button"
+                        className="term-action-btn"
+                        onClick={clearTerminal}
+                        title={t("app.clearConsole")}
+                      >
+                        <Eraser size={13} />
+                        <span>Clear</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`term-action-btn${snippetsDrawerOpen ? " active" : ""}`}
+                        onClick={() => {
+                          if (!snippetsDrawerOpen) {
+                            GetSnippets().then((list) => setSnippetsList(list || [])).catch(() => {});
+                          }
+                          setSnippetsDrawerOpen((prev) => !prev);
+                        }}
+                      >
+                        <Code2 size={13} />
+                        <span>{t("nav.snippets")}</span>
+                      </button>
                     </div>
+                  </div>
+                )}
+                <div className="terminal-workspace-row">
+                  <div className="terminal-container">
+                    <div
+                      ref={terminalRef}
+                      style={{ display: isDesktopActive ? "none" : "block" }}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        setTerminalContextMenu({ x: event.clientX, y: event.clientY });
+                      }}
+                    />
+                    {tabs.filter(tab => ["vnc", "novnc"].includes(tab.type)).map(tab => (
+                      <VNCView
+                        key={tab.id}
+                        session={tab}
+                        active={tab.id === activeTab}
+                        setTabs={setTabs}
+                        onDisconnect={() => handleCloseTab(tab.id)}
+                      />
+                    ))}
+                    {tabs.filter(tab => tab.type === "rdp").map(tab => (
+                      <RDPView
+                        key={tab.id}
+                        session={tab}
+                        active={tab.id === activeTab}
+                        setTabs={setTabs}
+                        onDisconnect={() => handleCloseTab(tab.id)}
+                      />
+                    ))}
+                    {terminalContextMenu && !isDesktopActive && (
+                      <ContextMenu
+                        x={terminalContextMenu.x}
+                        y={terminalContextMenu.y}
+                        items={[
+                          {
+                            label: t("app.copy"),
+                            icon: <Copy size={13} />,
+                            onClick: copyTerminalSelection,
+                          },
+                          {
+                            label: t("app.paste"),
+                            icon: <ClipboardPaste size={13} />,
+                            onClick: pasteIntoTerminal,
+                          },
+                          { divider: true },
+                          {
+                            label: t("app.clearConsole"),
+                            icon: <Eraser size={13} />,
+                            onClick: clearTerminal,
+                          },
+                        ]}
+                        onClose={() => setTerminalContextMenu(null)}
+                      />
+                    )}
+                    {activeTabData?.disconnected && (
+                      <div className="terminal-disconnect-overlay">
+                        <div className="terminal-disconnect-icon">
+                          <AlertTriangle size={24} />
+                        </div>
+                        <div className="terminal-disconnect-message">
+                          {t("app.sessionDisconnected")}
+                        </div>
+                        {!isLocalActive && (
+                          <div className="terminal-reconnect-spacer">
+                            <button
+                              className="terminal-reconnect-btn"
+                              disabled={!!connectingIds[connectionKey(activeTabData?.connectionId, activeTabData?.type || "ssh")]}
+                              onClick={() => handleReconnect(activeTabData)}
+                            >
+                              <RotateCw size={13} />
+                              &nbsp;
+                              {!!connectingIds[connectionKey(activeTabData?.connectionId, activeTabData?.type || "ssh")]
+                                ? t("app.connecting")
+                                : t("app.reconnect")}
+                            </button>
+                            <button
+                              className="terminal-close-btn"
+                              title={t("common.close")}
+                              onClick={() => handleCloseTab(activeTabData.id)}
+                            >
+                              <X size={13} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {!isDesktopActive && snippetsDrawerOpen && (
+                    <aside className="term-snippets-drawer" aria-label={t("nav.snippets")}>
+                      <div className="term-snippets-head">
+                        <h3>{t("nav.snippets")}</h3>
+                        <button
+                          type="button"
+                          className="term-snippets-new"
+                          onClick={() => {
+                            setNavSection("snippets");
+                            setActiveTab(null);
+                          }}
+                        >
+                          <Plus size={13} />
+                          <span>{t("common.edit")}</span>
+                        </button>
+                      </div>
+
+                      <div className="term-snippets-search">
+                        <Search size={13} />
+                        <input
+                          type="search"
+                          placeholder={t("snippets.searchPlaceholder")}
+                          value={snippetsDrawerQuery}
+                          onChange={(e) => setSnippetsDrawerQuery(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="term-snippets-list">
+                        {snippetsList
+                          .filter((s) => {
+                            const q = snippetsDrawerQuery.trim().toLowerCase();
+                            return (
+                              !q ||
+                              s.name?.toLowerCase().includes(q) ||
+                              s.command?.toLowerCase().includes(q)
+                            );
+                          })
+                          .map((snippet) => (
+                            <button
+                              key={snippet.id}
+                              type="button"
+                              className="term-snippet-card"
+                              disabled={!!activeTabData?.disconnected}
+                              onClick={async () => {
+                                if (!activeTab) return;
+                                await SendInput(activeTab, `${String(snippet.command || "").trimEnd()}\n`);
+                                addLog("info", "Snippets", `Ran "${snippet.name}" on ${activeTabData?.title || "terminal"}`);
+                                focusTerminal();
+                              }}
+                            >
+                              <div className="term-snippet-top">
+                                <span>{snippet.name}</span>
+                                <Play size={13} />
+                              </div>
+                              <code>{snippet.command}</code>
+                            </button>
+                          ))}
+                        {snippetsList.length === 0 && (
+                          <div className="term-snippets-empty">
+                            <p>{t("snippets.emptyTitle")}</p>
+                            <button
+                              type="button"
+                              className="btn-secondary btn-sm"
+                              onClick={() => {
+                                setNavSection("snippets");
+                                setActiveTab(null);
+                              }}
+                            >
+                              {t("snippets.newSnippet")}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="term-snippets-footer">
+                        <span>{getResolvedTheme().name}</span>
+                        <span>UTF-8</span>
+                      </div>
+                    </aside>
                   )}
                 </div>
                 {!isLocalActive && !isDesktopActive && (
@@ -1429,47 +1619,103 @@ function App() {
               </div>
             </div>
             {!isLocalActive && !isDesktopActive && (
-              <BottomPanel dockerAvailable={dockerAvailable} sessionId={activeTab} connectionId={activeTabData?.connectionId} accountStatus={accountStatus} features={features} onUpgrade={() => setAccountModalOpen(true)} mobileTab={phone ? mobileView : undefined} />
+              <BottomPanel sessionId={activeTab} connectionId={activeTabData?.connectionId} mobileTab={phone ? mobileView : undefined} />
             )}
             {phone && mobileView === "resources" && (
               <MobileResources sessionId={activeTab} disconnected={activeTabData?.disconnected} />
             )}
           </div>
 
-          {tabs.length === 0 && (
-            <div
-              className="card-inner"
-              style={{ alignItems: "center", justifyContent: "center" }}
-            >
-              <div style={{ textAlign: "center", color: "var(--text-muted)" }}>
-                <div style={{ fontSize: "32px", marginBottom: "12px" }}> <TiFlashOutline /></div>
-                <div
-                  style={{
-                    fontSize: "14px",
-                    fontWeight: 600,
-                    marginBottom: "6px",
-                    color: "var(--text-secondary)",
-                  }}
-                >
-                  {t("app.noActiveSessions")}
-                </div>
-                <div style={{ fontSize: "12px" }}>
-                  {t("app.doubleClickToStart")}
-                </div>
-                <button
-                  className="terminal-reconnect-btn"
-                  style={{ marginTop: "16px" }}
-                  onClick={handleOpenLocalTerminal}
-                  disabled={!!connectingIds["__local"]}
-                >
-                  <FaTerminal /> &nbsp;
-                  {!!connectingIds["__local"]
-                    ? t("app.connecting")
-                    : t("app.openLocalTerminal")}
-                </button>
-              </div>
+          {!activeTab && navSection === "hosts" && (
+            <HostsDashboard
+              connections={connections}
+              folders={folders}
+              selectedFolderId={selectedFolderId}
+              onSelectFolder={setSelectedFolderId}
+              recentHostIds={recentHostIds}
+              tabs={tabs}
+              connectingIds={connectingIds}
+              onOpenConnection={handleOpenConnection}
+              onQuickConnect={(target) => {
+                setQuickConnectError("");
+                setQuickConnectTarget(target);
+              }}
+              onMoveHostToGroup={async (conn, folderId) => {
+                await UpdateConnection({ ...conn, folderId });
+                await reload();
+                addLog("info", "Hosts", `Moved "${conn.name}" to group`);
+              }}
+              onCancelConnect={handleCancelConnect}
+              onNewConnection={openNewConnection}
+              onNewFolder={openNewFolder}
+              onEditConnection={(c) => {
+                setEditingConnection(c);
+                setConnectionModalOpen(true);
+              }}
+              onDeleteConnection={(c) => {
+                setDeleteError("");
+                setDeleteTarget(c);
+              }}
+              onOpenLocalTerminal={handleOpenLocalTerminal}
+              onOpenSFTP={handleOpenSFTP}
+            />
+          )}
+          {!activeTab && navSection === "port-forwarding" && (
+            <PortForwardingView
+              connections={connections}
+              tabs={tabs}
+              onOpenConnection={handleOpenConnection}
+              onLog={addLog}
+            />
+          )}
+          {!activeTab && navSection === "snippets" && (() => {
+            const terminalTabs = tabs.filter(
+              (tab) => (tab.type === "ssh" || tab.type === "local") && !tab.disconnected,
+            );
+            const activeTerminalTab = terminalTabs[0] || null;
+            return (
+              <SnippetsView
+                terminalTabs={terminalTabs}
+                activeTerminalTab={activeTerminalTab}
+                onRunSnippet={async (snippet, targetTab = activeTerminalTab) => {
+                  if (!targetTab) return;
+                  await SendInput(targetTab.id, `${String(snippet.command || "").trimEnd()}\n`);
+                  addLog("info", "Snippets", `Ran "${snippet.name}" on ${targetTab.title}`);
+                  setActiveTab(targetTab.id);
+                }}
+                onLog={addLog}
+              />
+            );
+          })()}
+          {!activeTab && navSection === "known-hosts" && (
+            <KnownHostsView onLog={addLog} />
+          )}
+          {!activeTab && navSection === "logs" && (
+            <LogsView logs={logs} onClear={() => setLogs([])} />
+          )}
+          {!activeTab && navSection === "keychain" && (
+            <div className="workspace-inline-host">
+              <KeyVaultModal inline onClose={() => setNavSection("hosts")} />
             </div>
           )}
+          {!activeTab && navSection === "settings" && (
+            <div className="workspace-inline-host">
+              <AccountModal
+                inline
+                onClose={() => {
+                  setNavSection("hosts");
+                  refreshSecurityStatus();
+                }}
+                onLock={handleLockVault}
+              />
+            </div>
+          )}
+          <SFTPWorkspace
+            connections={connections}
+            initialConnectionId={sftpTargetConnId}
+            onClearInitialConnection={() => setSftpTargetConnId("")}
+            visible={activeTab === "__sftp__"}
+          />
         </div>
       </div>
 
@@ -1477,14 +1723,83 @@ function App() {
         <MobileNav
           view={mobileView}
           onChange={(view) => { activateInAppWindow(null); setMobileView(view); }}
-          isPro={accountStatus?.tier === "pro"}
-          onUpgrade={() => setAccountModalOpen(true)}
-          hideFiles={isLocalActive}
-          dockerAvailable={dockerAvailable}
+          hideFiles={true}
         />
       )}
 
       {/* MODALS */}
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        connections={connections}
+        folders={folders}
+        snippets={snippetsList}
+        tabs={tabs}
+        lockEnabled={lockEnabled}
+        isDark={isDarkTheme}
+        onOpenConnection={handleOpenConnection}
+        onOpenSFTP={handleOpenSFTP}
+        onRunSnippet={async (snippet, targetTab) => {
+          if (!targetTab) return;
+          await SendInput(targetTab.id, `${String(snippet.command || "").trimEnd()}\n`);
+          addLog("info", "Snippets", `Ran "${snippet.name}" on ${targetTab.title}`);
+          setActiveTab(targetTab.id);
+        }}
+        onNavigate={(section) => {
+          if (section === "sftp") {
+            setActiveTab("__sftp__");
+            return;
+          }
+          setNavSection(section);
+          setActiveTab(null);
+        }}
+        onNewHost={openNewConnection}
+        onOpenLocalTerminal={handleOpenLocalTerminal}
+        onQuickConnect={(target) => {
+          setQuickConnectError("");
+          setQuickConnectTarget(target);
+        }}
+        onToggleTheme={toggleLightDark}
+        onLockVault={handleLockVault}
+      />
+      <QuickConnectModal
+        target={quickConnectTarget}
+        busy={quickConnectBusy}
+        error={quickConnectError}
+        onClose={() => {
+          if (quickConnectBusy) return;
+          setQuickConnectTarget(null);
+          setQuickConnectError("");
+        }}
+        onSubmit={async ({ host, port, username, password, keyId }) => {
+          setQuickConnectBusy(true);
+          setQuickConnectError("");
+          try {
+            const res = parseConnectResult(
+              await QuickConnectSSH(host, port, username, password, keyId),
+            );
+            await closeOtherSessionsOnPhone(res.sessionId);
+            setTabs((prev) =>
+              addTab(prev, {
+                id: res.sessionId,
+                type: "ssh",
+                homePath: res.homePath,
+                connectionId: "",
+                title: `${username}@${host}`,
+              }),
+            );
+            addLog("info", "Quick Connect", `Connected to ${username}@${host}:${port}`);
+            setQuickConnectTarget(null);
+            setActiveTab(res.sessionId);
+          } catch (err) {
+            const msg = typeof err === "string" ? err : err?.message || t("app.unableToConnect");
+            setQuickConnectError(msg);
+            addLog("error", "Quick Connect", `Failed ${username}@${host}:${port}: ${msg}`);
+          } finally {
+            setQuickConnectBusy(false);
+          }
+        }}
+      />
       <Modal
         open={folderModalOpen}
         onClose={() => {
@@ -1522,7 +1837,6 @@ function App() {
           onBusyChange={setFormBusy}
           folders={folders}
           connections={connections}
-          accountStatus={accountStatus}
           initialValue={editingConnection}
           onCancel={() => {
             setConnectionModalOpen(false);
@@ -1654,24 +1968,6 @@ function App() {
           </div>
         </div>
       </Modal>
-      <Modal open={!!declineInviteTarget} onClose={() => setDeclineInviteTarget(null)}>
-        <div>
-          <div className="modal-header">
-            <h2>{t("app.declineInvitation")}</h2>
-          </div>
-          <div className="modal-body">
-            <p>{t("app.declineInvitationConfirm")}</p>
-          </div>
-          <div className="modal-footer">
-            <button className="btn-secondary" onClick={() => setDeclineInviteTarget(null)}>
-              {t("common.cancel")}
-            </button>
-            <button className="btn-primary" onClick={confirmDeclineInvite}>
-              {t("common.confirm")}
-            </button>
-          </div>
-        </div>
-      </Modal>
       <Modal open={!!connectionError} onClose={() => setConnectionError(null)}>
         <div>
           <div className="modal-header">
@@ -1697,28 +1993,30 @@ function App() {
         message={alertModal?.message}
         onClose={() => setAlertModal(null)}
       />
-      {/* Account modal */}
-      <Modal className="settings-modal-shell" open={accountModalOpen} onClose={() => { if (!accountBusy) { setAccountModalOpen(false); refreshAccountStatus(); } }}>
-        <AccountModal onBusyChange={setAccountBusy} onClose={() => { if (!accountBusy) { setAccountModalOpen(false); refreshAccountStatus(); } }} />
+      {/* Settings modal */}
+      <Modal
+        className="settings-modal-shell"
+        open={accountModalOpen}
+        onClose={() => {
+          setAccountModalOpen(false);
+          refreshSecurityStatus();
+        }}
+      >
+        <AccountModal
+          onClose={() => {
+            setAccountModalOpen(false);
+            refreshSecurityStatus();
+          }}
+          onLock={handleLockVault}
+        />
       </Modal>
 
-      {/* Share modal */}
-      <Modal open={!!shareTarget} onClose={() => setShareTarget(null)}>
-        {shareTarget && (
-          <ShareModal connection={shareTarget} onClose={() => setShareTarget(null)} />
-        )}
-      </Modal>
-
-      {/* Unlock connections synced from a different vault. All connections currently
-          pending are offered together so their shared origin password is asked once. */}
-      <Modal open={!!unlockPendingTarget?.length} onClose={() => setUnlockPendingTarget(null)}>
-        {!!unlockPendingTarget?.length && (
-          <UnlockPendingConnectionModal
-            connections={unlockPendingTarget}
-            onClose={() => setUnlockPendingTarget(null)}
-            onUnlocked={reload}
-          />
-        )}
+      <Modal
+        className="keyvault-modal-shell"
+        open={keyVaultOpen}
+        onClose={() => setKeyVaultOpen(false)}
+      >
+        {keyVaultOpen && <KeyVaultModal onClose={() => setKeyVaultOpen(false)} />}
       </Modal>
 
       {/* Host key verification modal */}
@@ -1782,6 +2080,7 @@ function App() {
             <button
               className="btn-secondary"
               onClick={() => {
+                recordRecentHost(connectionChoice.connection?.id);
                 setActiveTab(connectionChoice.session.id);
 
                 setConnectionChoice(null);

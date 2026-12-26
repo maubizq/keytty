@@ -11,9 +11,9 @@ on:
     branches: [main]
 
 env:
-  GO_VERSION: "1.25"
+  GO_VERSION: "1.26"
   NODE_VERSION: "22"
-  WAILS3_VERSION: "v3.0.0-alpha.98-tui"
+  WAILS3_VERSION: "v3.0.0-beta.4"
 
 jobs:
   build:
@@ -57,6 +57,10 @@ jobs:
 
       - name: Install wails3 CLI
         run: go install ${{ runner.os == 'Linux' && '-tags gtk3 ' || '' }}github.com/wailsapp/wails/v3/cmd/wails3@${{ env.WAILS3_VERSION }}
+
+      - name: Run Go tests
+        working-directory: ssh-gui
+        run: go test ./...
 
       - name: Build
         working-directory: ssh-gui

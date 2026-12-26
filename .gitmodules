@@ -1,3 +1,0 @@
-[submodule "ssh-gui/backend/dbexplorer"]
-	path = ssh-gui/backend/dbexplorer
-	url = https://github.com/mgueregath/navoro.git

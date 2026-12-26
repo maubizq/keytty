@@ -1,0 +1,156 @@
+:root,
+:root[data-theme="light"] {
+  --surface: #F7FAF8;
+  --surface-dim: #D7DBD9;
+  --surface-bright: #F7FAF8;
+  --surface-lowest: #FFFFFF;
+  --surface-low: #F1F4F3;
+  --surface-container: #EBEFED;
+  --surface-high: #E5E9E7;
+  --surface-highest: #E0E3E1;
+  --surface-variant: #D9E5E2;
+
+  --on-surface: #181C1C;
+  --on-surface-variant: #3E4947;
+
+  --primary: #005C55;
+  --on-primary: #FFFFFF;
+  --primary-container: #0F766E;
+  --on-primary-container: #A3FAEF;
+  --primary-rgb: 0, 92, 85;
+  --primary-hover: #004943;
+
+  --secondary: #466460;
+  --on-secondary: #FFFFFF;
+  --secondary-container: #C5E6E1;
+  --on-secondary-container: #4A6864;
+
+  --tertiary: #7F4025;
+  --on-tertiary: #FFFFFF;
+  --tertiary-container: #9C573A;
+  --on-tertiary-container: #FFE5DB;
+
+  --outline: #6E7977;
+  --outline-variant: #BDC9C6;
+  --inverse-surface: #2D3130;
+  --inverse-on-surface: #EEF1F0;
+  --inverse-primary: #80D5CB;
+
+  --success: #15803D;
+  --warning: #B45309;
+  --error: #BA1A1A;
+  --on-error: #FFFFFF;
+  --error-container: #FFDAD6;
+  --on-error-container: #93000A;
+
+  --font-display: "Red Hat Text", "Radio Canada Big", system-ui, -apple-system, sans-serif;
+  --font-body: "Radio Canada Big", "Red Hat Text", system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-body);
+  --font-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 10px;
+  --radius-default: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --card-radius: var(--radius-lg);
+
+  --dur-state: 100ms;
+  --dur-enter: 180ms;
+  --dur-exit: 120ms;
+  --ease-state: ease-out;
+  --ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --t-fast: var(--dur-state) var(--ease-state);
+
+  --bg-base: var(--surface);
+  --bg-surface: var(--surface-low);
+  --bg-elevated: var(--surface-container);
+  --bg-hover: var(--surface-high);
+  --bg-white: var(--surface-lowest);
+  --border: var(--outline-variant);
+  --border-subtle: color-mix(in srgb, var(--outline-variant) 55%, transparent);
+  --border-strong: var(--outline);
+  --specular: rgba(255, 255, 255, 0.7);
+  --text-primary: var(--on-surface);
+  --text-secondary: var(--on-surface-variant);
+  --text-muted: var(--outline);
+  --accent: var(--primary);
+  --accent-rgb: var(--primary-rgb);
+  --accent-hover: var(--primary-hover);
+  --accent-ink: var(--on-primary);
+  --accent-dim: rgba(var(--primary-rgb), 0.12);
+  --accent-soft: rgba(var(--primary-rgb), 0.14);
+  --accent-border: rgba(var(--primary-rgb), 0.35);
+
+  --green: var(--success);
+  --yellow: var(--warning);
+  --red: var(--error);
+  --blue: #0284C7;
+
+  --terminal-bg: #FFFFFF;
+  --terminal-text: #181C1C;
+  --terminal-titlebar: #F7FAF8;
+  --terminal-border: #BDC9C6;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.18);
+}
+
+:root[data-theme="dark"] {
+  --surface: #101414;
+  --surface-dim: #101414;
+  --surface-bright: #363A39;
+  --surface-lowest: #0B0F0E;
+  --surface-low: #181C1C;
+  --surface-container: #1C2020;
+  --surface-high: #262B2A;
+  --surface-highest: #313635;
+  --surface-variant: #3E4947;
+
+  --on-surface: #E0E3E1;
+  --on-surface-variant: #BDC9C6;
+
+  --primary: #80D5CB;
+  --on-primary: #003733;
+  --primary-container: #0F766E;
+  --on-primary-container: #A3FAEF;
+  --primary-rgb: 128, 213, 203;
+  --primary-hover: #9BE3DA;
+
+  --secondary: #ACCDC8;
+  --on-secondary: #173532;
+  --secondary-container: #304E4B;
+  --on-secondary-container: #9EBFBA;
+
+  --tertiary: #FFB598;
+  --on-tertiary: #552007;
+  --tertiary-container: #9C573A;
+  --on-tertiary-container: #FFE5DB;
+
+  --outline: #889391;
+  --outline-variant: #3E4947;
+  --inverse-surface: #E0E3E1;
+  --inverse-on-surface: #2D3130;
+  --inverse-primary: #006A63;
+
+  --success: #34D399;
+  --warning: #F59E0B;
+  --error: #FFB4AB;
+  --on-error: #690005;
+  --error-container: #93000A;
+  --on-error-container: #FFDAD6;
+
+  --specular: rgba(255, 255, 255, 0.05);
+  --blue: #60A5FA;
+
+  --terminal-bg: #0B0F0E;
+  --terminal-text: #E0E3E1;
+  --terminal-titlebar: #181C1C;
+  --terminal-border: #262B2A;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 22px 54px rgba(0, 0, 0, 0.72);
+}

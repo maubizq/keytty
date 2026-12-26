@@ -17,7 +17,6 @@ func (a *App) CreateFolder(
 		return err
 	}
 
-	a.triggerBackgroundSync()
 	a.emitTunnelsChanged()
 	return nil
 }
@@ -94,8 +93,6 @@ func (a *App) CreateConnection(
 		return err
 	}
 
-	// Background sync if logged in
-	a.triggerBackgroundSync()
 	a.emitTunnelsChanged()
 	return nil
 }
@@ -156,7 +153,6 @@ func (a *App) UpdateConnection(
 		return err
 	}
 
-	a.triggerBackgroundSync()
 	a.emitTunnelsChanged()
 	return nil
 }
@@ -170,7 +166,6 @@ func (a *App) DeleteConnection(
 		return err
 	}
 
-	a.triggerBackgroundSync()
 	a.emitTunnelsChanged()
 	return nil
 }
@@ -188,7 +183,6 @@ func (a *App) UpdateFolder(
 		return err
 	}
 
-	a.triggerBackgroundSync()
 	a.emitTunnelsChanged()
 	return nil
 }
@@ -204,7 +198,6 @@ func (a *App) DeleteFolder(
 		return err
 	}
 
-	a.triggerBackgroundSync()
 	a.emitTunnelsChanged()
 	return nil
 }
@@ -221,18 +214,4 @@ func (a *App) GetConnectionByID(
 
 	redactConnection(conn)
 	return conn, nil
-}
-
-// triggerBackgroundSync triggers an async sync if the user is logged in and vault is unlocked.
-func (a *App) triggerBackgroundSync() {
-	if !a.accountManager.IsLoggedIn() {
-		return
-	}
-	key := a.getMasterKey()
-	if key == nil {
-		return
-	}
-	go func() {
-		_ = a.SyncNow()
-	}()
 }

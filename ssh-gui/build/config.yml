@@ -5,13 +5,13 @@ version: '3'
 
 # This information is used to generate the build assets.
 info:
-  companyName: "Codeffeine" # The name of the company
-  productName: "Condui" # The name of the application
-  productIdentifier: "io.codeffeine.condui" # The unique product identifier
-  description: "A program that does X" # The application description
+  companyName: "keytty" # The name of the company
+  productName: "keytty" # The name of the application
+  productIdentifier: "dev.keytty.app" # The unique product identifier
+  description: "SSH Workspace, Key Vault & Agent" # The application description
   copyright: "(c) 2026, Codeffeine" # Copyright text
   comments: "Some Product Comments" # Comments
-  version: "0.1.0" # The application version
+  version: "0.2.0" # The application version
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
   #                               # Should match the name of your .icon file without the extension
   #                               # If not set and Assets.car exists, defaults to "appicon"

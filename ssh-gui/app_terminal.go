@@ -1,16 +1,20 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/agent"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -71,7 +75,7 @@ func (a *App) buildHostKeyCallback(ctx context.Context, host string, port int) s
 			)
 		}
 
-		channelKey := fmt.Sprintf("%s:%d", host, port)
+		channelKey := uuid.NewString()
 		ch := make(chan bool, 1)
 		a.hostKeyChannels.Store(channelKey, ch)
 		defer a.hostKeyChannels.Delete(channelKey)
@@ -97,33 +101,32 @@ func (a *App) buildHostKeyCallback(ctx context.Context, host string, port int) s
 	}
 }
 
-// buildSSHConfig builds an ssh.ClientConfig for the given credentials.
-// password and passphrase must already be decrypted.
-func (a *App) buildSSHConfig(ctx context.Context, username, authType, privateKeyPath, host string, port int, password, passphrase string) (*ssh.ClientConfig, error) {
+// buildSSHConfig builds an ssh.ClientConfig using either a vault key ID, a disk key path, or a password.
+func (a *App) buildSSHConfig(ctx context.Context, username, authType, keyID, privateKeyPath, host string, port int, password, passphrase string) (*ssh.ClientConfig, error) {
 	var authMethods []ssh.AuthMethod
 
-	fmt.Printf("[DEBUG] buildSSHConfig - authType: %s, privateKeyPath: %s, hasPassword: %v, hasPassphrase: %v\n",
-		authType, privateKeyPath, password != "", passphrase != "")
-
-	if authType == "private_key" && privateKeyPath != "" {
-		signer, err := loadPrivateKey(privateKeyPath, passphrase)
-		if err != nil {
-			return nil, fmt.Errorf("failed to load private key: %w", err)
+	if authType == "private_key" && (keyID != "" || privateKeyPath != "" || (a.sshAgent != nil && a.sshAgent.Count() > 0)) {
+		if keyID != "" || privateKeyPath != "" {
+			var (
+				signer ssh.Signer
+				err    error
+			)
+			if keyID != "" {
+				signer, err = a.loadVaultSSHSigner(keyID)
+			} else {
+				signer, err = loadPrivateKey(privateKeyPath, passphrase)
+			}
+			if err != nil {
+				return nil, fmt.Errorf("failed to load private key: %w", err)
+			}
+			authMethods = append(authMethods, ssh.PublicKeys(signer))
+		}
+		if a.sshAgent != nil && a.sshAgent.Count() > 0 {
+			authMethods = append(authMethods, ssh.PublicKeysCallback(a.sshAgent.Signers))
 		}
 
-		// Log the public key fingerprint for verification
-		pubKey := signer.PublicKey()
-		fingerprint := ssh.FingerprintSHA256(pubKey)
-		fmt.Printf("[DEBUG] Loaded private key with fingerprint: %s\n", fingerprint)
-
-		authMethods = append(authMethods, ssh.PublicKeys(signer))
-		fmt.Printf("[DEBUG] Added publickey auth method\n")
-
-		// Add keyboard-interactive and password methods if password is available
-		// Some SSH servers may require these even when using key-based auth
 		if password != "" {
 			authMethods = append(authMethods, ssh.KeyboardInteractive(func(user, instruction string, questions []string, echos []bool) ([]string, error) {
-				fmt.Printf("[DEBUG] keyboard-interactive challenge: user=%s, questions=%d\n", user, len(questions))
 				answers := make([]string, len(questions))
 				for i := range questions {
 					answers[i] = password
@@ -131,7 +134,6 @@ func (a *App) buildSSHConfig(ctx context.Context, username, authType, privateKey
 				return answers, nil
 			}))
 			authMethods = append(authMethods, ssh.Password(password))
-			fmt.Printf("[DEBUG] Added keyboard-interactive and password auth methods as fallback\n")
 		}
 	} else {
 		authMethods = append(authMethods, ssh.Password(password))
@@ -235,9 +237,6 @@ func (a *App) createSSHClientWithJump(ctx context.Context, connectionID, overrid
 
 	password := ""
 	if connection.Password != nil {
-		if isSyncEncrypted(*connection.Password) {
-			return nil, fmt.Errorf("la contraseña de esta conexión está pendiente de sincronización. Desbloquea el vault con tu contraseña para procesarla")
-		}
 		password, err = decryptConnectionPassword(*connection.Password, key)
 		if err != nil {
 			return nil, fmt.Errorf("vault error: %w", err)
@@ -246,9 +245,6 @@ func (a *App) createSSHClientWithJump(ctx context.Context, connectionID, overrid
 
 	passphrase := ""
 	if connection.Passphrase != nil {
-		if isSyncEncrypted(*connection.Passphrase) {
-			return nil, fmt.Errorf("la passphrase de esta conexión está pendiente de sincronización. Desbloquea el vault con tu contraseña para procesarla")
-		}
 		passphrase, err = decryptConnectionPassword(*connection.Passphrase, key)
 		if err != nil {
 			return nil, fmt.Errorf("vault error: %w", err)
@@ -262,6 +258,7 @@ func (a *App) createSSHClientWithJump(ctx context.Context, connectionID, overrid
 		ctx,
 		connection.Username,
 		connection.AuthType,
+		strVal(connection.KeyID),
 		strVal(connection.PrivateKeyPath),
 		host,
 		port,
@@ -332,6 +329,7 @@ func (a *App) createSSHClientWithJump(ctx context.Context, connectionID, overrid
 			ctx,
 			jump.Username,
 			jump.AuthType,
+			strVal(jump.KeyID),
 			strVal(jump.PrivateKeyPath),
 			jump.Host,
 			jump.Port,
@@ -422,7 +420,7 @@ func (a *App) TestConnection(connectionID string) error {
 }
 
 // TestConnectionParams tests a connection using raw params without requiring a saved record.
-func (a *App) TestConnectionParams(host string, port int, username, authType, password, privateKeyPath, passphrase, jumpHostID string) error {
+func (a *App) TestConnectionParams(host string, port int, username, authType, password, privateKeyPath, passphrase, keyID, jumpHostID string) error {
 	key := a.getMasterKey()
 	if key == nil {
 		return fmt.Errorf("vault is locked: please unlock the vault before connecting")
@@ -436,9 +434,6 @@ func (a *App) TestConnectionParams(host string, port int, username, authType, pa
 		}
 		password = ""
 		if connection.Password != nil {
-			if isSyncEncrypted(*connection.Password) {
-				return fmt.Errorf("la contraseña de esta conexión está pendiente de sincronización. Desbloquea el vault con tu contraseña para procesarla")
-			}
 			password, err = decryptConnectionPassword(*connection.Password, key)
 			if err != nil {
 				return fmt.Errorf("vault error: %w", err)
@@ -454,9 +449,6 @@ func (a *App) TestConnectionParams(host string, port int, username, authType, pa
 		}
 		passphrase = ""
 		if connection.Passphrase != nil {
-			if isSyncEncrypted(*connection.Passphrase) {
-				return fmt.Errorf("connection passphrase is pending vault unlock")
-			}
 			passphrase, err = decryptConnectionPassword(*connection.Passphrase, key)
 			if err != nil {
 				return fmt.Errorf("vault error: %w", err)
@@ -464,7 +456,7 @@ func (a *App) TestConnectionParams(host string, port int, username, authType, pa
 		}
 	}
 
-	targetConfig, err := a.buildSSHConfig(context.Background(), username, authType, privateKeyPath, host, port, password, passphrase)
+	targetConfig, err := a.buildSSHConfig(context.Background(), username, authType, keyID, privateKeyPath, host, port, password, passphrase)
 	if err != nil {
 		return err
 	}
@@ -493,7 +485,7 @@ func (a *App) TestConnectionParams(host string, port int, username, authType, pa
 				return fmt.Errorf("vault error (jump host): %w", err)
 			}
 		}
-		jumpConfig, err := a.buildSSHConfig(context.Background(), jump.Username, jump.AuthType, strVal(jump.PrivateKeyPath), jump.Host, jump.Port, jumpPassword, jumpPassphrase)
+		jumpConfig, err := a.buildSSHConfig(context.Background(), jump.Username, jump.AuthType, strVal(jump.KeyID), strVal(jump.PrivateKeyPath), jump.Host, jump.Port, jumpPassword, jumpPassphrase)
 		if err != nil {
 			return err
 		}
@@ -615,60 +607,22 @@ func (a *App) ConnectSSH(connectionID string) (SSHConnectResult, error) {
 		},
 	)
 
+	a.enableAgentForwarding(client, session)
+	go a.persistDetectedOS(connectionID, client, remoteOS)
 	if err := session.Shell(); err != nil {
 		return emptyResult, err
 	}
 
-	go func() {
-
-		buffer := make([]byte, 4096)
-
-		for {
-
-			n, err := stdout.Read(buffer)
-
-			if err != nil {
-				_ = a.closeSessionResources(sessionID)
-				application.Get().Event.Emit(
-					"session-disconnected",
-					map[string]any{
-						"sessionId": sessionID,
-					},
-				)
-				return
-			}
-
-			application.Get().Event.Emit(
-				"terminal-output",
-				map[string]any{
-					"sessionId": sessionID,
-					"data":      string(buffer[:n]),
-				},
-			)
-		}
-	}()
-
-	go func() {
-
-		buffer := make([]byte, 4096)
-
-		for {
-
-			n, err := stderr.Read(buffer)
-
-			if err != nil {
-				return
-			}
-
-			application.Get().Event.Emit(
-				"terminal-output",
-				map[string]any{
-					"sessionId": sessionID,
-					"data":      string(buffer[:n]),
-				},
-			)
-		}
-	}()
+	a.streamTerminalOutput(sessionID, stdout, func() {
+		_ = a.closeSessionResources(sessionID)
+		application.Get().Event.Emit(
+			"session-disconnected",
+			map[string]any{
+				"sessionId": sessionID,
+			},
+		)
+	})
+	a.streamTerminalOutput(sessionID, stderr, nil)
 
 	username := ""
 	if connection, err := a.database.GetConnectionByID(connectionID); err == nil {
@@ -699,24 +653,7 @@ func (a *App) StartLocalTerminal() (SSHConnectResult, error) {
 		Cols:          120,
 	})
 
-	go func() {
-		buffer := make([]byte, 4096)
-		for {
-			n, err := terminal.Read(buffer)
-			if n > 0 {
-				application.Get().Event.Emit(
-					"terminal-output",
-					map[string]any{
-						"sessionId": sessionID,
-						"data":      string(buffer[:n]),
-					},
-				)
-			}
-			if err != nil {
-				return
-			}
-		}
-	}()
+	a.streamTerminalOutput(sessionID, terminal, nil)
 
 	go func() {
 		_ = terminal.Wait()
@@ -806,33 +743,17 @@ func (a *App) ConnectSSHVia(connectionID, jumpHostID string) (SSHConnectResult, 
 		Cols:      120,
 	})
 
+	a.enableAgentForwarding(client, session)
+	go a.persistDetectedOS(connectionID, client, remoteOS)
 	if err := session.Shell(); err != nil {
 		return emptyResult, err
 	}
 
-	go func() {
-		buffer := make([]byte, 4096)
-		for {
-			n, err := stdout.Read(buffer)
-			if err != nil {
-				_ = a.closeSessionResources(sessionID)
-				application.Get().Event.Emit("session-disconnected", map[string]any{"sessionId": sessionID})
-				return
-			}
-			application.Get().Event.Emit("terminal-output", map[string]any{"sessionId": sessionID, "data": string(buffer[:n])})
-		}
-	}()
-
-	go func() {
-		buffer := make([]byte, 4096)
-		for {
-			n, err := stderr.Read(buffer)
-			if err != nil {
-				return
-			}
-			application.Get().Event.Emit("terminal-output", map[string]any{"sessionId": sessionID, "data": string(buffer[:n])})
-		}
-	}()
+	a.streamTerminalOutput(sessionID, stdout, func() {
+		_ = a.closeSessionResources(sessionID)
+		application.Get().Event.Emit("session-disconnected", map[string]any{"sessionId": sessionID})
+	})
+	a.streamTerminalOutput(sessionID, stderr, nil)
 
 	username := ""
 	if connection, err := a.database.GetConnectionByID(connectionID); err == nil {
@@ -843,6 +764,16 @@ func (a *App) ConnectSSHVia(connectionID, jumpHostID string) (SSHConnectResult, 
 		SessionID: sessionID,
 		HomePath:  resolveRemoteHome(sftpClient, remoteOS, username),
 	}, nil
+}
+
+// enableAgentForwarding attaches the local SSH agent to the client and requests forwarding on the shell session.
+func (a *App) enableAgentForwarding(client *ssh.Client, session *ssh.Session) {
+	if a.sshAgent == nil || a.sshAgent.Count() == 0 {
+		return
+	}
+	if err := agent.ForwardToAgent(client, a.sshAgent.Agent()); err == nil {
+		_ = agent.RequestAgentForwarding(session)
+	}
 }
 
 // ApproveHostKey is called by the frontend in response to a host-key-verify event.
@@ -930,4 +861,296 @@ func (a *App) ResizeTerminal(
 
 	session.Rows = rows
 	session.Cols = cols
+}
+
+func (a *App) openSSHSession(client *ssh.Client, username string) (SSHConnectResult, error) {
+	emptyResult := SSHConnectResult{}
+
+	sftpClient, err := sftp.NewClient(client)
+	if err != nil {
+		client.Close()
+		return emptyResult, err
+	}
+
+	session, err := client.NewSession()
+	if err != nil {
+		sftpClient.Close()
+		client.Close()
+		return emptyResult, err
+	}
+
+	modes := ssh.TerminalModes{ssh.ECHO: 1}
+	if err = session.RequestPty("xterm", 40, 120, modes); err != nil {
+		session.Close()
+		sftpClient.Close()
+		client.Close()
+		return emptyResult, err
+	}
+
+	stdin, err := session.StdinPipe()
+	if err != nil {
+		session.Close()
+		sftpClient.Close()
+		client.Close()
+		return emptyResult, err
+	}
+	stdout, err := session.StdoutPipe()
+	if err != nil {
+		session.Close()
+		sftpClient.Close()
+		client.Close()
+		return emptyResult, err
+	}
+	stderr, err := session.StderrPipe()
+	if err != nil {
+		session.Close()
+		sftpClient.Close()
+		client.Close()
+		return emptyResult, err
+	}
+
+	sessionID := uuid.NewString()
+	remoteOS, _ := osinfo.DetectRemoteOS(client)
+
+	a.sessionManager.Add(&sessions.SSHSession{
+		ID:        sessionID,
+		Client:    client,
+		Session:   session,
+		SFTP:      sftpClient,
+		RemoteOS:  remoteOS,
+		Stdin:     stdin,
+		Stdout:    stdout,
+		Stderr:    stderr,
+		Connected: true,
+		Rows:      40,
+		Cols:      120,
+	})
+
+	a.enableAgentForwarding(client, session)
+	if err := session.Shell(); err != nil {
+		_ = a.closeSessionResources(sessionID)
+		return emptyResult, err
+	}
+
+	a.streamTerminalOutput(sessionID, stdout, func() {
+		_ = a.closeSessionResources(sessionID)
+		application.Get().Event.Emit(
+			"session-disconnected",
+			map[string]any{"sessionId": sessionID},
+		)
+	})
+	a.streamTerminalOutput(sessionID, stderr, nil)
+
+	return SSHConnectResult{
+		SessionID: sessionID,
+		HomePath:  resolveRemoteHome(sftpClient, remoteOS, username),
+	}, nil
+}
+
+// QuickConnectSSH connects to an ad-hoc SSH host without requiring a saved connection entry.
+func (a *App) QuickConnectSSH(host string, port int, username, password, keyID string) (SSHConnectResult, error) {
+	emptyResult := SSHConnectResult{}
+	host = strings.TrimSpace(host)
+	if host == "" {
+		return emptyResult, fmt.Errorf("host is required")
+	}
+	if port <= 0 || port > 65535 {
+		port = 22
+	}
+	username = strings.TrimSpace(username)
+	if username == "" {
+		username = "root"
+	}
+
+	authType := "password"
+	if strings.TrimSpace(keyID) != "" {
+		authType = "private_key"
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	attemptKey := fmt.Sprintf("quick:%s:%d:ssh", host, port)
+	a.registerConnectAttempt(attemptKey, cancel)
+	defer a.clearConnectAttempt(attemptKey)
+	defer cancel()
+
+	config, err := a.buildSSHConfig(ctx, username, authType, strings.TrimSpace(keyID), "", host, port, password, "")
+	if err != nil {
+		return emptyResult, err
+	}
+
+	client, err := dialSSHContext(ctx, fmt.Sprintf("%s:%d", host, port), config)
+	if err != nil {
+		return emptyResult, err
+	}
+	if ctx.Err() != nil {
+		client.Close()
+		return emptyResult, fmt.Errorf("connection canceled")
+	}
+
+	return a.openSSHSession(client, username)
+}
+
+func (a *App) persistDetectedOS(connectionID string, client *ssh.Client, remoteOS osinfo.OSType) {
+	if connectionID == "" || client == nil {
+		return
+	}
+	osTag := string(remoteOS)
+	if remoteOS == osinfo.OSLinux {
+		if dist, err := osinfo.DetectRemoteLinuxDistribution(client); err == nil {
+			if id := strings.ToLower(strings.TrimSpace(dist.ID)); id != "" {
+				osTag = id
+			} else if dist.Family != "" && dist.Family != "unknown" {
+				osTag = dist.Family
+			}
+		}
+	}
+	if osTag == "" || osTag == "unknown" {
+		return
+	}
+	if err := a.database.UpdateConnectionOS(connectionID, osTag); err == nil {
+		if wailsApp := application.Get(); wailsApp != nil {
+			wailsApp.Event.Emit("connection-os-detected", map[string]any{
+				"connectionId": connectionID,
+				"detectedOs":   osTag,
+			})
+		}
+	}
+}
+
+const (
+	terminalReadBufferSize = 16 * 1024
+	terminalFlushMaxBytes  = 32 * 1024
+	terminalFlushMaxWait   = 12 * time.Millisecond
+	terminalMaxRetainedCap = 256 * 1024
+)
+
+func (a *App) streamTerminalOutput(sessionID string, reader io.Reader, onEOF func()) {
+	streamTerminalOutput(sessionID, reader, func(id, data string) {
+		if wailsApp := application.Get(); wailsApp != nil {
+			wailsApp.Event.Emit("terminal-output", map[string]any{
+				"sessionId": id,
+				"data":      data,
+			})
+		}
+	}, onEOF)
+}
+
+// Coalesce bursty reads into ~12ms or 32KB batches to avoid flooding IPC,
+// blocking with no active timers while the session is idle.
+func streamTerminalOutput(sessionID string, reader io.Reader, emit func(sessionID, data string), onEOF func()) {
+	if reader == nil {
+		if onEOF != nil {
+			onEOF()
+		}
+		return
+	}
+
+	var (
+		mu     sync.Mutex
+		buf    bytes.Buffer
+		eof    bool
+		wakeup = make(chan struct{}, 1)
+	)
+
+	signal := func() {
+		select {
+		case wakeup <- struct{}{}:
+		default:
+		}
+	}
+
+	go func() {
+		readBuf := make([]byte, terminalReadBufferSize)
+		for {
+			n, err := reader.Read(readBuf)
+			if n > 0 {
+				mu.Lock()
+				buf.Write(readBuf[:n])
+				mu.Unlock()
+				signal()
+			}
+			if err != nil {
+				mu.Lock()
+				eof = true
+				mu.Unlock()
+				signal()
+				return
+			}
+		}
+	}()
+
+	go func() {
+		var timer *time.Timer
+		var timerC <-chan time.Time
+
+		stopTimer := func() {
+			if timer != nil {
+				timer.Stop()
+				timerC = nil
+			}
+		}
+
+		flush := func() (chunk string, isEOF bool) {
+			mu.Lock()
+			if buf.Len() > 0 {
+				chunk = buf.String()
+				// Drop oversized buffers after bursts so peak heap memory is reclaimed.
+				if buf.Cap() > terminalMaxRetainedCap {
+					buf = bytes.Buffer{}
+				} else {
+					buf.Reset()
+				}
+			}
+			isEOF = eof
+			mu.Unlock()
+			return chunk, isEOF
+		}
+
+		for {
+			mu.Lock()
+			bufLen := buf.Len()
+			isEOF := eof
+			mu.Unlock()
+
+			if isEOF || bufLen >= terminalFlushMaxBytes {
+				stopTimer()
+				chunk, finalEOF := flush()
+				if chunk != "" {
+					emit(sessionID, chunk)
+				}
+				if finalEOF {
+					if onEOF != nil {
+						onEOF()
+					}
+					return
+				}
+				continue
+			}
+
+			if bufLen > 0 && timerC == nil {
+				if timer == nil {
+					timer = time.NewTimer(terminalFlushMaxWait)
+				} else {
+					timer.Reset(terminalFlushMaxWait)
+				}
+				timerC = timer.C
+			}
+
+			select {
+			case <-wakeup:
+			case <-timerC:
+				timerC = nil
+				chunk, finalEOF := flush()
+				if chunk != "" {
+					emit(sessionID, chunk)
+				}
+				if finalEOF {
+					if onEOF != nil {
+						onEOF()
+					}
+					return
+				}
+			}
+		}
+	}()
 }

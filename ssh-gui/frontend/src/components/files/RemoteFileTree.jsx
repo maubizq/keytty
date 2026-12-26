@@ -8,11 +8,9 @@ import {
   DownloadFile,
   ReadRemoteFile,
   SaveRemoteFile,
-  OpenSqliteExplorerWindow,
 } from "../../../bindings/ssh-gui/app";
 
-import { Call, Events } from "@wailsio/runtime";
-import { usesInAppWindows, openInAppWindow } from "../../inAppWindow";
+import { Events } from "@wailsio/runtime";
 
 import RemoteFileNode from "./RemoteFileNode";
 import FileContextMenu from "./FileContextMenu";
@@ -22,10 +20,10 @@ import { responseError } from "../common/responseError";
 import AlertModal from "../common/AlertModal";
 import Modal from "../common/Modal";
 import { useTranslation } from "react-i18next";
-import { FaLongArrowAltDown, FaLongArrowAltUp } from "react-icons/fa";
+import { ArrowDown, ArrowUp } from "lucide-react";
 
 const RemoteFileTree = forwardRef(function RemoteFileTree(
-  { sessionId, initialPath = "/", onPathChange, dbManagerEnabled = false },
+  { sessionId, initialPath = "/", onPathChange, onDownloadToLocal },
   ref,
 ) {
   const { t } = useTranslation();
@@ -94,15 +92,6 @@ const RemoteFileTree = forwardRef(function RemoteFileTree(
   };
 
   const openFile = async (file) => {
-    if (dbManagerEnabled && file.name?.toLowerCase().endsWith(".db")) {
-      if (usesInAppWindows) {
-        const url = await Call.ByName("main.App.SqliteExplorerURL", sessionId, file.path);
-        openInAppWindow({ kind: "url", icon: "db", url, title: file.name, sessionID: sessionId });
-        return;
-      }
-      await OpenSqliteExplorerWindow(sessionId, file.path);
-      return;
-    }
     const content = await ReadRemoteFile(sessionId, file.path);
     setEditor({ open: true, path: file.path, content, modified: false });
   };
@@ -274,7 +263,7 @@ const RemoteFileTree = forwardRef(function RemoteFileTree(
             {opt.label}
             {sortBy === opt.key && (
               <span className="sort-arrow">
-                {sortDir === "asc" ? <FaLongArrowAltUp /> : <FaLongArrowAltDown />}
+                {sortDir === "asc" ? <ArrowUp size={11} /> : <ArrowDown size={11} />}
               </span>
             )}
           </button>
@@ -302,6 +291,7 @@ const RemoteFileTree = forwardRef(function RemoteFileTree(
             }}
             onOpenFile={openFile}
             onContextMenu={openContextMenu}
+            onDownloadToLocal={onDownloadToLocal}
           />
         ))}
       </div>
@@ -309,6 +299,7 @@ const RemoteFileTree = forwardRef(function RemoteFileTree(
       <FileContextMenu
         {...contextMenu}
         onDownload={downloadFile}
+        onDownloadToLocal={onDownloadToLocal}
         onDelete={deleteFile}
         onRename={renameFile}
         onNewFolder={createFolder}

@@ -1,7 +1,6 @@
 import { isPhone } from "../../platform";
 import { useState } from "react";
-import { FaTrash, FaEdit, FaShareAlt, FaNetworkWired, FaLock, FaTimes } from "react-icons/fa";
-import { MdOpenInNew } from "react-icons/md";
+import { ArrowLeftRight, Trash2, Pencil, Network, Lock, X, ExternalLink } from "lucide-react";
 import { hasSSH, protocols as accessProtocols, hasAccess, defaultProtocol } from "./connectionForm";
 import ProtocolIcon from "./ProtocolIcon";
 import ContextMenu from "./ContextMenu";
@@ -53,9 +52,8 @@ export default function ConnectionNode({
   onCancelConnect,
   onEdit,
   onDelete,
-  onShare,
   onConnectVia,
-  onUnlockPending,
+  onOpenSFTP,
 }) {
   const { t } = useTranslation();
   const [ctx, setCtx] = useState(null);
@@ -80,38 +78,34 @@ export default function ConnectionNode({
   const menuItems = [
     ...protocols.map(protocol => ({ icon: <ProtocolIcon protocol={protocol} />, label: t("connection.access.open", { protocol: protocol.toUpperCase() }), disabled: revoked || connectingProtocols[protocol], onClick: () => onOpen(connection, false, protocol) })),
     {
-      icon: <MdOpenInNew />,
+      icon: <ExternalLink size={13} />,
       label: t("connection.newSession"),
       disabled: revoked,
       onClick: () => !connecting && !revoked && onOpen(connection, true),
     },
-    ...(connection.passwordPending ? [{
-      icon: <FaLock />,
-      label: t("connection.unlockPendingAction"),
-      onClick: () => onUnlockPending?.(connection),
+    ...(sshEnabled && onOpenSFTP ? [{
+      icon: <ArrowLeftRight size={13} />,
+      label: t("sftp.tab"),
+      disabled: revoked,
+      onClick: () => onOpenSFTP(connection),
     }] : []),
-    { divider: true },
-    {
-      icon: <FaEdit />,
-      label: t("common.edit"),
-      onClick: () => onEdit(connection),
-    },
-    ...(onShare && sshEnabled ? [{
-      icon: <FaShareAlt />,
-      label: t("connection.share"),
-      onClick: () => onShare(connection),
-    }] : []),
-    ...(viaSubmenu && viaSubmenu.length > 0 ? [
+    ...(onConnectVia && viaSubmenu && viaSubmenu.length > 0 ? [
       { divider: true },
       {
-        icon: <FaNetworkWired />,
+        icon: <Network size={13} />,
         label: t("connection.connectVia"),
         submenu: viaSubmenu,
       },
     ] : []),
     { divider: true },
     {
-      icon: <FaTrash />,
+      icon: <Pencil size={13} />,
+      label: t("common.edit"),
+      onClick: () => onEdit(connection),
+    },
+    { divider: true },
+    {
+      icon: <Trash2 size={13} />,
       label: t("common.delete"),
       danger: true,
       onClick: () => onDelete(connection),
@@ -149,7 +143,7 @@ export default function ConnectionNode({
                 onUnlockPending?.(connection);
               }}
             >
-              <FaLock />
+              <Lock size={11} />
             </button>
           )}
           {revoked && (
@@ -157,7 +151,7 @@ export default function ConnectionNode({
               className="conn-revoked-badge"
               title={t("connection.shareRevoked")}
             >
-              <FaLock />
+              <Lock size={11} />
             </span>
           )}
         </div>
@@ -175,7 +169,7 @@ export default function ConnectionNode({
               if (connectingProtocols[protocol]) onCancelConnect?.(connection, protocol);
               else onOpen(connection, false, protocol);
             }}>
-            {connectingProtocols[protocol] ? <FaTimes /> : <ProtocolIcon protocol={protocol} />}
+            {connectingProtocols[protocol] ? <X size={13} /> : <ProtocolIcon protocol={protocol} />}
           </button>
         ))}
 
@@ -185,19 +179,8 @@ export default function ConnectionNode({
           disabled={connecting}
           onClick={(e) => { e.stopPropagation(); onEdit(connection); }}
         >
-          <FaEdit />
+          <Pencil size={13} />
         </button>
-
-        {onShare && sshEnabled && (
-          <button
-            className="conn-action-btn"
-            title={t("connection.share")}
-            disabled={connecting}
-            onClick={(e) => { e.stopPropagation(); onShare(connection); }}
-          >
-            <FaShareAlt />
-          </button>
-        )}
 
         <button
           className="conn-action-btn delete"
@@ -208,7 +191,7 @@ export default function ConnectionNode({
             onDelete(connection);
           }}
         >
-          <FaTrash />
+          <Trash2 size={13} />
         </button>
       </div>
 

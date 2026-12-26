@@ -4,20 +4,36 @@ import "./platform";
 import "./services/theme";
 import "./style.css";
 import "./components/Layout.css";
+import "./styles/tokens.css";
+import "./styles/new-ui.css";
 import "./mobile.css";
 import "./i18n";
-import "bootstrap/dist/css/bootstrap.min.css";
-import "./styles/theme.css";
 
 const App = lazy(() => import("./App"));
-const DockerExplorer = lazy(() => import("./components/docker/DockerExplorer"));
-const [route, query = ""] = window.location.hash.slice(1).split("?");
-const sessionID = new URLSearchParams(query).get("session") || "";
 
 createRoot(document.getElementById("root")).render(
- <React.StrictMode>
-  <Suspense fallback={<div role="status">Condui...</div>}>
-   {route === "/docker-explorer" ? <DockerExplorer sessionID={sessionID} /> : <App />}
-  </Suspense>
- </React.StrictMode>
+  <React.StrictMode>
+    <Suspense
+      fallback={
+        <div
+          role="status"
+          style={{
+            width: "100vw",
+            height: "100vh",
+            display: "grid",
+            placeItems: "center",
+            background: "var(--bg-base, #090b0d)",
+            color: "var(--accent, #6ee7c8)",
+            fontFamily: "var(--font-mono, monospace)",
+            fontSize: 13,
+            letterSpacing: "0.04em",
+          }}
+        >
+          keytty
+        </div>
+      }
+    >
+      <App />
+    </Suspense>
+  </React.StrictMode>
 );

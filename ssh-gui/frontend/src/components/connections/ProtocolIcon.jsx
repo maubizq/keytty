@@ -1,6 +1,6 @@
-import { LuMonitor, LuTerminal, LuMonitorCog } from "react-icons/lu";
+import { Monitor, Terminal, MonitorCog } from "lucide-react";
 
 export default function ProtocolIcon({ protocol = "ssh" }) {
-  const Icon = protocol === "rdp" ? LuMonitorCog : ["vnc", "novnc"].includes(protocol) ? LuMonitor : LuTerminal;
-  return <Icon aria-label={protocol.toUpperCase()} role="img" />;
+  const Icon = protocol === "rdp" ? MonitorCog : ["vnc", "novnc"].includes(protocol) ? Monitor : Terminal;
+  return <Icon size={13} aria-label={protocol.toUpperCase()} role="img" />;
 }

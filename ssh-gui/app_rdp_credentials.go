@@ -69,9 +69,6 @@ func (a *App) resolveRDP(c models.Connection, stored *models.Connection) (string
 	if secret == nil {
 		return username, "", nil
 	}
-	if isSyncEncrypted(*secret) {
-		return "", "", fmt.Errorf("connection password is pending vault decryption")
-	}
 	if saved || isConnectionEncrypted(*secret) {
 		password, err := decryptConnectionPassword(*secret, key)
 		if err != nil {

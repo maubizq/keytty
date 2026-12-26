@@ -32,7 +32,37 @@ func (d *Database) getTunnelsByConnectionID(connectionID string) ([]models.Tunne
 		}
 		result = append(result, tunnel)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return result, nil
+}
+
+func (d *Database) getAllTunnelsByConnection() (map[string][]models.TunnelInfo, error) {
+	rows, err := d.DB.Query(
+		`
+		SELECT id, connection_id, local_port, remote_host, remote_port
+		FROM tunnels
+		ORDER BY local_port
+		`,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	byConn := make(map[string][]models.TunnelInfo)
+	for rows.Next() {
+		var tunnel models.TunnelInfo
+		if err := rows.Scan(&tunnel.ID, &tunnel.ConnectionID, &tunnel.LocalPort, &tunnel.RemoteHost, &tunnel.RemotePort); err != nil {
+			return nil, err
+		}
+		byConn[tunnel.ConnectionID] = append(byConn[tunnel.ConnectionID], tunnel)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return byConn, nil
 }
 
 // replaceTunnels overwrites every tunnel stored for connectionID with the

@@ -14,7 +14,7 @@ function desktopConfig(initial, protocol, port) {
 export function connectionForm(initial) {
   const form = {
     name: "", host: "", port: 22, username: "", authType: "password",
-    password: initial ? undefined : "", privateKeyPath: "", passphrase: initial ? undefined : "", folderId: "", color: "#6b6490", jumpHostId: "",
+    password: initial ? undefined : "", keyId: "", privateKeyPath: "", passphrase: initial ? undefined : "", folderId: "", color: "#6b6490", jumpHostId: "",
     ...initial, sshEnabled: initial ? hasSSH(initial) : true,
     vnc: desktopConfig(initial, "vnc", 5900),
     novnc: { enabled: false, url: "", ...initial?.vnc?.websocket },

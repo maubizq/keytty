@@ -23,6 +23,9 @@ func startLocalTerminal(cols, rows int) (sessions.LocalTerminal, error) {
 	}
 
 	cmd := exec.Command(shell, "-i")
+	if homeDir, err := os.UserHomeDir(); err == nil && homeDir != "" {
+		cmd.Dir = homeDir
+	}
 	cmd.Env = append(os.Environ(), "TERM=xterm-256color")
 	file, err := pty.StartWithSize(cmd, &pty.Winsize{
 		Rows: uint16(rows),

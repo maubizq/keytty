@@ -33,6 +33,7 @@ func (d *Database) UpdateConnection(
 			auth_type=?,
 			password=?,
 			private_key_path=?,
+			key_id=?,
 			passphrase=?,
 			color=?,
 			jump_host_id=?
@@ -50,6 +51,7 @@ func (d *Database) UpdateConnection(
 		connection.AuthType,
 		connection.Password,
 		connection.PrivateKeyPath,
+		connection.KeyID,
 		connection.Passphrase,
 		connection.Color,
 		connection.JumpHostID,

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="ssh-gui/frontend/src/assets/images/condui-transparent.png" width="160">
+  <img src="ssh-gui/frontend/src/assets/images/keytty-icon.png" width="160">
 </p>
 
 <h1 align="center">

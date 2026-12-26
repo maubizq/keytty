@@ -40,6 +40,7 @@ func (d *Database) CreateConnection(
 			auth_type,
 			password,
 			private_key_path,
+			key_id,
 			passphrase,
 			color,
 			jump_host_id,
@@ -50,6 +51,7 @@ func (d *Database) CreateConnection(
  ?,
 			?,
  ?,
+			?,
 			?,
 			?,
 			?,
@@ -80,6 +82,7 @@ func (d *Database) CreateConnection(
 		connection.AuthType,
 		connection.Password,
 		connection.PrivateKeyPath,
+		connection.KeyID,
 		connection.Passphrase,
 		connection.Color,
 		connection.JumpHostID,
@@ -93,5 +96,15 @@ func (d *Database) CreateConnection(
 	if connection.Tunnels != nil {
 		connection.Tunnels, err = d.replaceTunnels(connection.ID, connection.Tunnels)
 	}
+	return err
+}
+
+// UpdateConnectionOS persists the detected OS or Linux distribution ID for a connection.
+func (d *Database) UpdateConnectionOS(id, detectedOS string) error {
+	_, err := d.DB.Exec(
+		`UPDATE connections SET detected_os = ? WHERE id = ?`,
+		detectedOS,
+		id,
+	)
 	return err
 }
